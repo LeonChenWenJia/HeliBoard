@@ -32,6 +32,10 @@ import helium314.keyboard.latin.database.ClipboardDao
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.ResourceUtils
 import helium314.keyboard.latin.utils.ToolbarKey
+import helium314.keyboard.latin.utils.ToolbarShortcut
+import helium314.keyboard.latin.utils.ShortcutFlickListener
+import helium314.keyboard.latin.utils.createShortcutToolbarKey
+import helium314.keyboard.latin.utils.launchToolbarShortcut
 import helium314.keyboard.latin.utils.createToolbarKey
 import helium314.keyboard.latin.utils.getEnabledClipboardToolbarKeys
 import helium314.keyboard.latin.utils.onClickToolbarKey
@@ -100,11 +104,13 @@ class ClipboardHistoryView @JvmOverloads constructor(
         }
         val clipboardStrip = KeyboardSwitcher.getInstance().clipboardStrip!!
         getEnabledClipboardToolbarKeys(context.prefs()).forEach {
-            val key = createToolbarKey(context, it)
+            val key = if (it is ToolbarShortcut) createShortcutToolbarKey(context, it)
+                else createToolbarKey(context, it as? ToolbarKey ?: return@forEach)
+            if (it is ToolbarShortcut && (it.flickUp != null || it.flickDown != null)) key.setOnTouchListener(ShortcutFlickListener(it))
             clipboardStrip.addView(key)
             key.setOnClickListener(this@ClipboardHistoryView)
             key.setOnLongClickListener(this@ClipboardHistoryView)
-            colors.setColor(key, ColorType.TOOL_BAR_KEY)
+            if (it !is ToolbarShortcut) colors.setColor(key, ColorType.TOOL_BAR_KEY) // shortcut icons keep their own colors
             colors.setBackground(key, ColorType.STRIP_BACKGROUND)
             toolbarKeys.add(key)
         }
@@ -196,6 +202,7 @@ class ClipboardHistoryView @JvmOverloads constructor(
     }
 
     override fun onClick(view: View) {
+        (view.tag as? ToolbarShortcut)?.let { launchToolbarShortcut(context, it); return }
         if (view.tag is ToolbarKey) {
             onClickToolbarKey(view) {
                 keyboardActionListener.onCodeInput(it, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false)
@@ -204,6 +211,7 @@ class ClipboardHistoryView @JvmOverloads constructor(
     }
 
     override fun onLongClick(view: View): Boolean {
+        if (view.tag is ToolbarShortcut) return true
         if (view.tag is ToolbarKey) {
             onLongClickToolbarKey(view) { code, isRepeat ->
                 keyboardActionListener.onCodeInput(code, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, isRepeat)

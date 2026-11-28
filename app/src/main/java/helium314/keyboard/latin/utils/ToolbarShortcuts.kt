@@ -19,8 +19,11 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
-/** A custom toolbar key that starts an app shortcut (an intent returned by an app's CREATE_SHORTCUT activity). */
-data class ToolbarShortcut(val id: String, val label: String, val intentUri: String)
+/**
+ * A custom toolbar key. Each action is either an intent URI started as an activity, or "send:N" which broadcasts send-intent number N.
+ * [intentUri] is the tap action; flick up / flick down actions are optional.
+ */
+data class ToolbarShortcut(val id: String, val label: String, val intentUri: String, val flickUp: String? = null, val flickDown: String? = null)
 
 private const val PREF_TOOLBAR_SHORTCUTS = "toolbar_shortcuts"
 
@@ -28,13 +31,15 @@ fun readToolbarShortcuts(prefs: SharedPreferences): List<ToolbarShortcut> = runC
     val array = JSONArray(prefs.getString(PREF_TOOLBAR_SHORTCUTS, "[]"))
     (0 until array.length()).map {
         val o = array.getJSONObject(it)
-        ToolbarShortcut(o.getString("id"), o.getString("label"), o.getString("intent"))
+        ToolbarShortcut(o.getString("id"), o.getString("label"), o.getString("intent"),
+            o.optString("up").ifEmpty { null }, o.optString("down").ifEmpty { null })
     }
 }.getOrDefault(emptyList())
 
 private fun writeToolbarShortcuts(prefs: SharedPreferences, shortcuts: List<ToolbarShortcut>) {
     val array = JSONArray()
-    shortcuts.forEach { array.put(JSONObject().put("id", it.id).put("label", it.label).put("intent", it.intentUri)) }
+    shortcuts.forEach { array.put(JSONObject().put("id", it.id).put("label", it.label).put("intent", it.intentUri)
+        .put("up", it.flickUp ?: "").put("down", it.flickDown ?: "")) }
     prefs.edit { putString(PREF_TOOLBAR_SHORTCUTS, array.toString()) }
 }
 
@@ -60,12 +65,33 @@ fun addToolbarShortcutFromResult(context: Context, data: Intent?): Boolean {
     }
     val prefs = context.prefs()
     writeToolbarShortcuts(prefs, readToolbarShortcuts(prefs) + ToolbarShortcut(id, label, intent.toUri(Intent.URI_INTENT_SCHEME)))
+    addShortcutToolbarEntries(prefs, id)
     return true
+}
+
+/** Adds a Bitwarden key: tap broadcasts send-intent 1, flick down 2, flick up 3. A macro app must handle these broadcasts. */
+fun addBitwardenToolbarShortcut(context: Context) {
+    val id = System.currentTimeMillis().toString()
+    val size = 96
+    val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+    canvas.drawCircle(size / 2f, size / 2f, size / 2f, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF175DDC.toInt() })
+    val text = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.WHITE; textSize = size * 0.6f; textAlign = android.graphics.Paint.Align.CENTER; isFakeBoldText = true
+    }
+    canvas.drawText("B", size / 2f, size / 2f - (text.ascent() + text.descent()) / 2f, text)
+    val file = iconFile(context, id)
+    file.parentFile?.mkdirs()
+    file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    val prefs = context.prefs()
+    writeToolbarShortcuts(prefs, readToolbarShortcuts(prefs) + ToolbarShortcut(id, "Bitwarden", "send:1", flickUp = "send:3", flickDown = "send:2"))
+    addShortcutToolbarEntries(prefs, id)
 }
 
 fun removeToolbarShortcut(context: Context, id: String) {
     val prefs = context.prefs()
     writeToolbarShortcuts(prefs, readToolbarShortcuts(prefs).filterNot { it.id == id })
+    syncShortcutToolbarEntries(prefs) // drops the entries of the removed shortcut
     iconFile(context, id).delete()
 }
 
@@ -73,6 +99,8 @@ fun removeToolbarShortcut(context: Context, id: String) {
 fun queryShortcutCreators(context: Context) =
     context.packageManager.queryIntentActivities(Intent(Intent.ACTION_CREATE_SHORTCUT), PackageManager.MATCH_DEFAULT_ONLY)
         .sortedBy { it.loadLabel(context.packageManager).toString().lowercase() }
+
+fun shortcutIconFile(context: Context, id: String) = iconFile(context, id)
 
 fun createShortcutToolbarKey(context: Context, shortcut: ToolbarShortcut): ImageButton {
     val button = ImageButton(context, null, R.attr.suggestionWordStyle)
@@ -90,9 +118,13 @@ fun createShortcutToolbarKey(context: Context, shortcut: ToolbarShortcut): Image
     return button
 }
 
-fun launchToolbarShortcut(context: Context, shortcut: ToolbarShortcut) {
+fun launchToolbarShortcut(context: Context, shortcut: ToolbarShortcut, action: String = shortcut.intentUri) {
     try {
-        val intent = Intent.parseUri(shortcut.intentUri, Intent.URI_INTENT_SCHEME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (action.startsWith("send:")) {
+            IntentUtils.sendNumberedIntent(context, action.removePrefix("send:").toInt())
+            return
+        }
+        val intent = Intent.parseUri(action, Intent.URI_INTENT_SCHEME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         context.startActivity(intent)
     } catch (e: Exception) {
         Log.w("ToolbarShortcuts", "could not start shortcut ${shortcut.label}", e)

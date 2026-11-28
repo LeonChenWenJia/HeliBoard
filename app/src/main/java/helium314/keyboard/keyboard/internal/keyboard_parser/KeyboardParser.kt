@@ -288,7 +288,11 @@ class KeyboardParser(private val params: KeyboardParams, private val context: Co
                 params.mPopupKeyHintOrder.remove(POPUP_KEYS_NUMBER)
             }
             // add number to the first row
-            baseKeys.first().forEachIndexed { index, keyData -> keyData.popup.numberLabel = numberRow.getOrNull(index)?.label }
+            // shifted number row labels are symbols, but the flick / hint numbers should stay numbers
+            baseKeys.first().forEachIndexed { index, keyData ->
+                keyData.popup.numberLabel = numberRow.getOrNull(index)?.label?.takeIf { it.toIntOrNull() != null || it.length != 1 }
+                    ?: "1234567890".getOrNull(index)?.toString()
+            }
         }
     }
 

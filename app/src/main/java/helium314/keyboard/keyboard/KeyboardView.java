@@ -548,6 +548,16 @@ public class KeyboardView extends View {
             }
         }
 
+        // flick hint on the ?123 key: down hides the keyboard
+        if (key.getCode() == KeyCode.SYMBOL_ALPHA && mShowsHints && keyboard != null && Settings.getValues().mFlickTyping) {
+            final Drawable hideIcon = keyboard.mIconsSet.getIconDrawable("hide_keyboard");
+            if (hideIcon != null) {
+                final int hintSize = (int) (key.selectHintTextSize(params) * mHintFontSizeMultiplier);
+                hideIcon.setColorFilter(key.selectHintTextColor(params), PorterDuff.Mode.MULTIPLY);
+                drawIcon(canvas, hideIcon, keyWidth - hintSize * 3 / 2, keyHeight - hintSize * 5 / 4, hintSize, hintSize);
+            }
+        }
+
         // flick hints on the enter key: up = previous field (top right), down = next field (bottom right)
         if (key.getCode() == Constants.CODE_ENTER && mShowsHints && Settings.getValues().mFlickTyping) {
             paint.setTextSize(key.selectHintTextSize(params) * mHintFontSizeMultiplier);
@@ -560,6 +570,22 @@ public class KeyboardView extends View {
             final float x = keyWidth - charW * 1.25f;
             canvas.drawText("↑", x, charH * 1.5f, paint);
             canvas.drawText("↓", x, keyHeight - charH * 0.5f, paint);
+        }
+
+        // flick hints on comma / period: comma down = "/", period up = "<" and down = ">"
+        if ((key.getCode() == ',' || key.getCode() == '.') && mShowsHints && keyboard != null
+                && keyboard.mId.getElement().isAlphabet() && Settings.getValues().mFlickTyping) {
+            paint.setTextSize(key.selectHintTextSize(params) * mHintFontSizeMultiplier);
+            paint.setColor(key.selectHintTextColor(params));
+            paint.setTypeface(Typeface.DEFAULT_BOLD);
+            paint.setTextAlign(Align.CENTER);
+            blendAlpha(paint, params.mAnimAlpha);
+            final float charH = TypefaceUtils.getReferenceCharHeight(paint);
+            final float charW = TypefaceUtils.getReferenceCharWidth(paint);
+            final float hx = keyWidth - charW * 1.25f;
+            if (key.getCode() == '.')
+                canvas.drawText("<", hx, charH * 1.5f, paint);
+            canvas.drawText(key.getCode() == ',' ? "/" : ">", hx, keyHeight - charH * 0.5f, paint);
         }
 
         // Draw key icon.

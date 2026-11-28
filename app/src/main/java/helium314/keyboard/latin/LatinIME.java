@@ -1198,6 +1198,13 @@ public class LatinIME extends InputMethodService implements
             mOptionsDialog.show();
             return true;
         }
+        // fall back to the system input method picker
+        final android.view.inputmethod.InputMethodManager imm =
+                (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+        if (imm != null) {
+            imm.showInputMethodPicker();
+            return true;
+        }
         return false;
     }
 

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import helium314.keyboard.latin.utils.addBitwardenToolbarShortcut
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -34,58 +35,39 @@ import helium314.keyboard.latin.utils.queryShortcutCreators
 import helium314.keyboard.latin.utils.readToolbarShortcuts
 import helium314.keyboard.latin.utils.removeToolbarShortcut
 
-/** Lists the custom shortcut keys, lets the user remove them, and add new ones via an app's CREATE_SHORTCUT activity. */
+/** Lets the user add a new shortcut key: the Bitwarden key or an app's CREATE_SHORTCUT activity. [onAdded] runs once a shortcut was saved. */
 @Composable
-fun ToolbarShortcutsDialog(onDismissRequest: () -> Unit) {
+fun AddToolbarShortcutDialog(onDismissRequest: () -> Unit, onAdded: () -> Unit) {
     val ctx = LocalContext.current
-    var version by remember { mutableIntStateOf(0) } // bump to re-read the shortcut list
-    var showPicker by remember { mutableStateOf(false) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode != Activity.RESULT_OK) return@rememberLauncherForActivityResult
-        if (addToolbarShortcutFromResult(ctx, result.data)) {
-            version++
-            KeyboardSwitcher.getInstance().setThemeNeedsReload()
-        } else Toast.makeText(ctx, R.string.toolbar_shortcuts_unsupported, Toast.LENGTH_LONG).show()
+        if (addToolbarShortcutFromResult(ctx, result.data)) onAdded()
+        else Toast.makeText(ctx, R.string.toolbar_shortcuts_unsupported, Toast.LENGTH_LONG).show()
     }
-    val shortcuts = readToolbarShortcuts(ctx.prefs()).also { version.let { _ -> } }
-    ThreeButtonAlertDialog(
-        onDismissRequest = onDismissRequest,
-        cancelButtonText = stringResource(R.string.dialog_close),
-        confirmButtonText = stringResource(R.string.toolbar_shortcuts_add),
-        onConfirmed = { showPicker = true },
-        title = { Text(stringResource(R.string.toolbar_shortcuts)) },
-        content = {
-            if (shortcuts.isEmpty()) Text(stringResource(R.string.toolbar_shortcuts_empty))
-            else LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                items(shortcuts, key = { it.id }) { shortcut ->
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                        Text(shortcut.label, modifier = Modifier.weight(1f))
-                        TextButton(onClick = {
-                            removeToolbarShortcut(ctx, shortcut.id)
-                            version++
-                            KeyboardSwitcher.getInstance().setThemeNeedsReload()
-                        }) { Text(stringResource(R.string.delete)) }
-                    }
-                }
-            }
-        },
-    )
-    if (showPicker) {
+    run {
         val creators = remember { queryShortcutCreators(ctx) }
         ThreeButtonAlertDialog(
-            onDismissRequest = { showPicker = false },
+            onDismissRequest = onDismissRequest,
             onConfirmed = { },
             confirmButtonText = null,
             title = { Text(stringResource(R.string.toolbar_shortcuts_add)) },
             content = {
                 LazyColumn {
+                    item {
+                        Text(
+                            "Bitwarden (send intent 1 / 2 / 3)",
+                            modifier = Modifier.fillMaxWidth().clickable {
+                                addBitwardenToolbarShortcut(ctx)
+                                onAdded()
+                            }.padding(vertical = 10.dp)
+                        )
+                    }
                     items(creators) { info ->
                         val pm = ctx.packageManager
                         Text(
                             // the activity label is often generic, so show the app name too
                             "${info.loadLabel(pm)} (${info.activityInfo.applicationInfo.loadLabel(pm)})",
                             modifier = Modifier.fillMaxWidth().clickable {
-                                showPicker = false
                                 launcher.launch(Intent(Intent.ACTION_CREATE_SHORTCUT)
                                     .setClassName(info.activityInfo.packageName, info.activityInfo.name))
                             }.padding(vertical = 10.dp)

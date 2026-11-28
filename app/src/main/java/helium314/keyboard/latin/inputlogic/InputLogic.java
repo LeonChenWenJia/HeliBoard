@@ -1349,8 +1349,11 @@ public final class InputLogic {
             if (!TextUtils.isEmpty(selection)) {
                 unlearnWord(selection.toString(), sv, DictionaryFacilitator.UnlearnEvent.BACKSPACE);
             }
-            int numCharsDeleted = mConnection.getExpectedSelectionEnd() - mConnection.getExpectedSelectionStart();
-            mConnection.setSelection(mConnection.getExpectedSelectionEnd(), mConnection.getExpectedSelectionEnd());
+            // some editors (e.g. Google Keep) report a reversed selection (start > end)
+            final int selMin = Math.min(mConnection.getExpectedSelectionStart(), mConnection.getExpectedSelectionEnd());
+            final int selMax = Math.max(mConnection.getExpectedSelectionStart(), mConnection.getExpectedSelectionEnd());
+            int numCharsDeleted = selMax - selMin;
+            mConnection.setSelection(selMax, selMax);
             mConnection.deleteTextBeforeCursor(numCharsDeleted);
             StatsUtils.onBackspaceSelectedText(numCharsDeleted);
             restartSuggestionsAfterDelete(inputTransaction);

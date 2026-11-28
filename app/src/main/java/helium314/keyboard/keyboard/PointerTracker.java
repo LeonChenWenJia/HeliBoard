@@ -149,6 +149,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
     private int mStartY;
     private long mStartTime;
     private boolean mInHorizontalSwipe = false;
+    private boolean mIgnoreUntilUp = false; // second finger that cancelled the delete selection, its events are swallowed
     private boolean mInEnterSelect = false; // enter key dragged to the center: select mode, share on release
     private boolean mInVerticalSwipe = false;
 
@@ -652,6 +653,15 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         final int index = me.getActionIndex();
         final int x = (int)me.getX(index);
         final int y = (int)me.getY(index);
+        if (action == MotionEvent.ACTION_POINTER_DOWN && cancelDeleteSelection()) {
+            getPointerTracker(me.getPointerId(index)).mIgnoreUntilUp = true;
+            return;
+        }
+        if ((action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_POINTER_UP)
+                && getPointerTracker(me.getPointerId(index)).mIgnoreUntilUp) {
+            getPointerTracker(me.getPointerId(index)).mIgnoreUntilUp = false;
+            return;
+        }
         switch (action) {
             case MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> onDownEvent(x, y, eventTime, keyDetector);
             case MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> onUpEvent(x, y, eventTime);
@@ -659,8 +669,23 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         }
     }
 
+    /** A second finger tap while the delete key is extending a selection cancels it: collapse, no delete on release. */
+    private static boolean cancelDeleteSelection() {
+        for (final PointerTracker t : sTrackers) {
+            if (t.mCurrentKey != null && t.mCurrentKey.getCode() == KeyCode.DELETE && t.mInHorizontalSwipe
+                    && !t.mIsTrackingForActionDisabled && t.mTouchpadHandler.isActive()) {
+                sListener.onCustomRequest(KeyboardActionListener.CustomAction.CANCEL_DELETE_SELECT);
+                t.mTouchpadHandler.disableTouchpadMode(true);
+                t.cancelTrackingForAction();
+                return true;
+            }
+        }
+        return false;
+    }
+
     private void onDownEvent(final int x, final int y, final long eventTime,
             final KeyDetector keyDetector) {
+        mIgnoreUntilUp = false;
         setKeyDetectorInner(keyDetector);
         if (DEBUG_EVENT) {
             printTouchEvent("onDownEvent:", x, y, eventTime);
@@ -1006,9 +1031,14 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
                 }
             }
         } else if (code == KeyCode.DELETE) {
-            // Selection mode is started by long press (onLongPressed), moves then extend it
-            if (!mTouchpadHandler.isActive())
-                return;
+            // Selection mode starts on a horizontal drag, further moves extend it
+            if (!mTouchpadHandler.isActive()) {
+                final int dX = x - mStartX;
+                final int dY = y - mStartY;
+                if (abs(dX) < sPointerStep || abs(dX) <= abs(dY))
+                    return;
+                mFlickKey = null; // the drag is not a flick
+            }
             if (!mInHorizontalSwipe) {
                 sTimerProxy.cancelKeyTimersOf(this);
                 mInHorizontalSwipe = true;
@@ -1119,7 +1149,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         // Release the last pressed key.
         setReleasedKeyGraphics(currentKey, true);
 
-        if (mInHorizontalSwipe && currentKey.getCode() == KeyCode.DELETE) {
+        if (mInHorizontalSwipe && !mIsTrackingForActionDisabled && currentKey.getCode() == KeyCode.DELETE) {
             sListener.onUpWithDeletePointerActive();
         }
 
@@ -1209,8 +1239,10 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
     private static final int FLICK_DELETE_LINE_END = -4; // delete key flicked up
     private static final int FLICK_ACTION_NEXT = -5; // enter key flicked up
     private static final int FLICK_ACTION_PREVIOUS = -6; // enter key flicked down
-    private static final int FLICK_SELECT_WORD = -7; // space key flicked down
+    private static final int FLICK_SELECT_LINE = -7; // space key flicked down
     private static final int FLICK_SELECT_ALL = -8; // space key flicked up
+    private static final int FLICK_HIDE_KEYBOARD = -9; // ?123 key flicked down
+    private static final int FLICK_CHAR_BASE = -100; // comma / period flick: -100 - code point to type
     private static final int FLICK_BASE_KEY = -2; // flicked in a direction without popup key -> type the first key
 
     /**
@@ -1218,13 +1250,20 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
      * [FLICK_BASE_KEY] if the flick direction has no popup key, or [FLICK_NONE] if there is no flick.
      */
     private int getFlickIndex(final Key flickKey, final int x, final int y) {
-        if (!Settings.getValues().mFlickTyping || flickKey.isModifier())
+        final boolean isSymbolAlpha = flickKey.getCode() == KeyCode.SYMBOL_ALPHA;
+        if (!Settings.getValues().mFlickTyping || (flickKey.isModifier() && !isSymbolAlpha))
             return FLICK_NONE;
         final int dX = x - mFlickDownX;
         final int dY = y - mFlickDownY;
         final boolean isDelete = flickKey.getCode() == KeyCode.DELETE;
         final boolean isEnter = flickKey.getCode() == Constants.CODE_ENTER;
         final boolean isSpace = flickKey.getCode() == Constants.CODE_SPACE;
+        if (isSymbolAlpha) { // ?123 key: only a flick down (hides the keyboard)
+            if (abs(dY) <= abs(dX) || dY <= 0) return FLICK_NONE;
+            final int t = (int) (Settings.getValues().mFlickThreshold
+                    * Math.min(mKeyboard.mMostCommonKeyWidth, mKeyboard.mMostCommonKeyHeight));
+            return dY < t && flickKey.isOnKey(x, y) ? FLICK_NONE : FLICK_HIDE_KEYBOARD;
+        }
         // delete, enter and space: only vertical flicks, horizontal moves stay the delete slider / enter drag / space swipe
         if ((isDelete || isEnter || isSpace) && abs(dX) > abs(dY))
             return FLICK_NONE;
@@ -1239,27 +1278,54 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         final int index = abs(dX) > abs(dY) ? (dX < 0 ? 1 : 2) : (dY < 0 ? 3 : 0);
         if (isDelete) // flick down deletes a word, flick up deletes to the end of the line
             return index == 0 ? FLICK_DELETE_WORD : FLICK_DELETE_LINE_END;
-        if (isSpace) // flick down selects a word, flick up selects all
-            return index == 0 ? FLICK_SELECT_WORD : FLICK_SELECT_ALL;
+        if (isSpace) // flick down selects the line, flick up selects all (both copy)
+            return index == 0 ? FLICK_SELECT_LINE : FLICK_SELECT_ALL;
         if (isEnter) // flick down goes to the next field, flick up to the previous one
             return index == 0 ? FLICK_ACTION_NEXT : FLICK_ACTION_PREVIOUS;
+        final int flickChar = getFlickChar(flickKey, index);
+        if (flickChar != 0)
+            return FLICK_CHAR_BASE - flickChar;
         final PopupKeySpec[] popupKeys = flickKey.getPopupKeys();
         return popupKeys != null && index < popupKeys.length ? index : FLICK_BASE_KEY;
     }
 
+    /** Comma flicked down types '/', period flicked down types '>' and up types '<' (alphabet keyboards only). */
+    private int getFlickChar(final Key flickKey, final int index) {
+        if (mKeyboard == null || !mKeyboard.mId.getElement().isAlphabet()) return 0;
+        final int code = flickKey.getCode();
+        if (code == ',' && index == 0) return '/';
+        if (code == '.') return index == 0 ? '>' : index == 3 ? '<' : 0;
+        return 0;
+    }
+
     private void commitFlick(final Key flickKey, final int index, final long eventTime) {
+        if (index <= FLICK_CHAR_BASE) {
+            final int code = FLICK_CHAR_BASE - index;
+            sTypingTimeRecorder.onCodeInput(code, eventTime);
+            sListener.onCodeInput(code, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false);
+            return;
+        }
+        if (index == FLICK_HIDE_KEYBOARD) {
+            sListener.onCodeInput(KeyCode.IME_HIDE_UI, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false);
+            return;
+        }
         if (index == FLICK_BASE_KEY) {
             callListenerOnCodeInput(flickKey, flickKey.getCode(), mFlickDownX, mFlickDownY, eventTime, false);
             return;
         }
         if (index == FLICK_DELETE_WORD || index == FLICK_ACTION_NEXT || index == FLICK_ACTION_PREVIOUS
-                || index == FLICK_SELECT_WORD || index == FLICK_SELECT_ALL) {
+                || index == FLICK_SELECT_ALL) {
             final int code = index == FLICK_DELETE_WORD ? KeyCode.DELETE_WORD
                     : index == FLICK_ACTION_NEXT ? KeyCode.ACTION_NEXT
-                    : index == FLICK_SELECT_WORD ? KeyCode.CLIPBOARD_SELECT_WORD
                     : index == FLICK_SELECT_ALL ? KeyCode.CLIPBOARD_SELECT_ALL : KeyCode.ACTION_PREVIOUS;
             sTypingTimeRecorder.onCodeInput(code, eventTime);
             sListener.onCodeInput(code, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false);
+            if (index == FLICK_SELECT_ALL) // copy right after selecting
+                sListener.onCodeInput(KeyCode.CLIPBOARD_COPY, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false);
+            return;
+        }
+        if (index == FLICK_SELECT_LINE) {
+            sListener.onCustomRequest(KeyboardActionListener.CustomAction.SELECT_LINE_COPY);
             return;
         }
         if (index == FLICK_DELETE_LINE_END) {
@@ -1333,12 +1399,6 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
             return;
         }
         final int code = key.getCode();
-        if (code == KeyCode.DELETE) {
-            // Long press starts delete selection mode, release deletes the selection
-            mInHorizontalSwipe = true;
-            mTouchpadHandler.enableDeleteSelect(mLastX, mLastY, sListener);
-            return;
-        }
         sListener.onLongPressKey(code);
         if (key.hasNoPanelAutoPopupKey()) {
             cancelKeyTracking();
@@ -1348,20 +1408,15 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
             sListener.onReleaseKey(popupKeyCode, false);
             return;
         }
-        if (code == KeyCode.LANGUAGE_SWITCH
-                || (code == Constants.CODE_SPACE && key.getPopupKeys() == null && Settings.getValues().mSpaceForLangChange)
-        ) {
-            // Long pressing the space key invokes IME switcher dialog.
+        if (code == KeyCode.LANGUAGE_SWITCH || code == KeyCode.SYMBOL_ALPHA) {
+            // Long pressing the language switch or ?123 key invokes IME switcher dialog.
             if (sListener.onCustomRequest(KeyboardActionListener.CustomAction.SHOW_INPUT_METHOD_PICKER)) {
                 cancelKeyTracking();
                 sListener.onReleaseKey(code, false);
                 return;
             }
         }
-        if (code == KeyCode.SYMBOL_ALPHA) {
-            sListener.onLongPressAlphaSymbolForNumpad();
-            return;
-        }
+        if (code == KeyCode.SYMBOL_ALPHA) return;
 
         setReleasedKeyGraphics(key, false);
         final PopupKeysPanel popupKeysPanel = sDrawingProxy.showPopupKeysKeyboard(key, this);
@@ -1444,11 +1499,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         if (sInGesture) return;
         if (key == null) return;
         if (key.getCode() == Constants.CODE_ENTER) return; // no popup, drag to center and flicks instead
-        if (key.getCode() == KeyCode.DELETE) {
-            if (Settings.getValues().mDeleteSwipe > 0)
-                sTimerProxy.startLongPressTimerOf(this, Settings.getValues().mKeyLongpressTimeout);
-            return;
-        }
+        if (key.getCode() == KeyCode.DELETE) return; // long press repeats delete, drag selects
         if (!Settings.getValues().mKeyLongpressEnabled && key.getCode() != KeyCode.SHIFT) return; // shift lock stays available
         if (!key.isLongPressEnabled()) return;
         // Caveat: Please note that isLongPressEnabled() can be true even if the current key
@@ -1511,8 +1562,6 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         if (sInGesture) return;
         if (key == null) return;
         if (!key.isRepeatable()) return;
-        // delete long press starts selection mode instead
-        if (key.getCode() == KeyCode.DELETE && Settings.getValues().mDeleteSwipe > 0) return;
         // Don't start key repeat when we are in the dragging finger mode.
         if (mIsInDraggingFinger) return;
         final int startRepeatCount = 1;

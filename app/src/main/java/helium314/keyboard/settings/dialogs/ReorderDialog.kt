@@ -42,6 +42,7 @@ fun <T: Any> ReorderDialog(
     title: @Composable (() -> Unit)? = null,
     onNeutral: () -> Unit = { },
     neutralButtonText: String? = null,
+    footer: (@Composable () -> Unit)? = null,
 ) {
     var reorderableItems by remember(items) { mutableStateOf(items) }
     val listState = rememberLazyListState()
@@ -87,6 +88,7 @@ fun <T: Any> ReorderDialog(
                         }
                     }
                 }
+                if (footer != null) item(key = "reorder_footer") { footer() }
             }
         },
     )

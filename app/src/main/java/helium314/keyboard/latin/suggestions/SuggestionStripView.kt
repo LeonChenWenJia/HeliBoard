@@ -52,7 +52,9 @@ import helium314.keyboard.latin.utils.ToolbarKey
 import helium314.keyboard.latin.utils.ToolbarMode
 import helium314.keyboard.latin.utils.addPinnedKey
 import helium314.keyboard.latin.utils.createToolbarKey
+import helium314.keyboard.latin.utils.ShortcutFlickListener
 import helium314.keyboard.latin.utils.ToolbarShortcut
+import helium314.keyboard.latin.utils.SHORTCUT_PREFIX
 import helium314.keyboard.latin.utils.createShortcutToolbarKey
 import helium314.keyboard.latin.utils.launchToolbarShortcut
 import helium314.keyboard.latin.utils.readToolbarShortcuts
@@ -163,22 +165,22 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         }
 
         // toolbar keys setup (no need to hide them any more when locked, because then suggestion strip is gone anyway
-        for (key in getEnabledToolbarKeys(context.prefs())) {
+        for (item in getEnabledToolbarKeys(context.prefs())) {
+            if (item is ToolbarShortcut) { toolbar.addView(createShortcutButton(item, colors)); continue }
+            val key = item as? ToolbarKey ?: continue
             val button = createToolbarKey(context, key)
             button.layoutParams = toolbarKeyLayoutParams
             setupKey(button, colors)
             toolbar.addView(button)
         }
-        for (shortcut in readToolbarShortcuts(context.prefs())) {
-            val button = createShortcutToolbarKey(context, shortcut)
-            button.layoutParams = toolbarKeyLayoutParams
-            button.setOnClickListener(this)
-            button.setOnLongClickListener(this)
-            (button.layoutParams as LinearLayout.LayoutParams).weight = 1f
-            colors.setBackground(button, ColorType.STRIP_BACKGROUND)
-            toolbar.addView(button)
-        }
-        for (pinnedKey in getPinnedToolbarKeys(context.prefs())) {
+        for (item in getPinnedToolbarKeys(context.prefs())) {
+            if (item is ToolbarShortcut) {
+                pinnedKeys.addView(createShortcutButton(item, colors))
+                if (toolbar.findViewWithTag<View>(item) != null && Settings.getValues().mQuickPinToolbarKeys)
+                    toolbar.findViewWithTag<View>(item).background = enabledToolKeyBackground
+                continue
+            }
+            val pinnedKey = item as? ToolbarKey ?: continue
             val button = createToolbarKey(context, pinnedKey)
             button.layoutParams = toolbarKeyLayoutParams
             setupKey(button, colors)
@@ -372,7 +374,10 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
     }
 
     override fun onLongClick(view: View): Boolean {
-        if (view.tag is ToolbarShortcut) return true // no long press action, but do not open more suggestions
+        (view.tag as? ToolbarShortcut)?.let { // no long press action except quick pin
+            if (Settings.getValues().mQuickPinToolbarKeys && view.parent === toolbar) toggleShortcutPin(it)
+            return true
+        }
         if (view.tag is ToolbarKey) {
             onLongClickToolbarKey(view)
             return true
@@ -545,6 +550,32 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
         toolbarExpandKey.setOnClickListener(if (!toolbarIsExpandable) null else this)
         pinnedKeys.visibility = suggestionsStrip.visibility
         isExternalSuggestionVisible = false
+    }
+
+    private fun createShortcutButton(shortcut: ToolbarShortcut, colors: Colors): ImageButton {
+        val button = createShortcutToolbarKey(context, shortcut)
+        button.layoutParams = toolbarKeyLayoutParams
+        button.setOnClickListener(this)
+        button.setOnLongClickListener(this)
+        if (shortcut.flickUp != null || shortcut.flickDown != null) button.setOnTouchListener(ShortcutFlickListener(shortcut))
+        (button.layoutParams as LinearLayout.LayoutParams).weight = 1f
+        colors.setBackground(button, ColorType.STRIP_BACKGROUND)
+        return button
+    }
+
+    private fun toggleShortcutPin(shortcut: ToolbarShortcut) {
+        AudioAndHapticFeedbackManager.getInstance().performHapticFeedback(this, HapticEvent.KEY_LONG_PRESS)
+        val name = SHORTCUT_PREFIX + shortcut.id
+        val pinnedView = pinnedKeys.findViewWithTag<View>(shortcut)
+        if (pinnedView == null) {
+            pinnedKeys.addView(createShortcutButton(shortcut, Settings.getValues().mColors))
+            toolbar.findViewWithTag<View>(shortcut).background = enabledToolKeyBackground
+            addPinnedKey(context.prefs(), name)
+        } else {
+            removePinnedKey(context.prefs(), name)
+            toolbar.findViewWithTag<View>(shortcut).background = defaultToolbarBackground.constantState?.newDrawable(resources)
+            pinnedKeys.removeView(pinnedView)
+        }
     }
 
     private fun addKeyToPinnedKeys(pinnedKey: ToolbarKey) {

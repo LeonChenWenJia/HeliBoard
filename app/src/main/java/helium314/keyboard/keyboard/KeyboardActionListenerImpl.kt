@@ -281,6 +281,23 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
             }
             true
         }
+        KeyboardActionListener.CustomAction.SELECT_LINE_COPY -> {
+            connection.finishComposingText()
+            val start = connection.expectedSelectionStart
+            val end = connection.expectedSelectionEnd
+            val before = connection.getTextBeforeCursor(2000, 0)?.toString().orEmpty()
+            val after = connection.getTextAfterCursor(2000, 0)?.toString().orEmpty()
+            val lineStart = start - (before.length - (before.lastIndexOf('\n') + 1))
+            val nl = after.indexOf('\n')
+            val lineEnd = end + if (nl >= 0) nl else after.length
+            if (lineEnd > lineStart) {
+                inputLogic.setExpectCursorMove()
+                connection.setSelection(lineStart, lineEnd)
+                connection.copyText(true)
+                latinIME.flashCopyToolbarKey()
+            }
+            true
+        }
         KeyboardActionListener.CustomAction.SHARE_SELECTION -> {
             val text = connection.getSelectedText(0)?.toString()
             if (!text.isNullOrEmpty()) {
@@ -291,6 +308,15 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
                 latinIME.startActivity(android.content.Intent.createChooser(send, null)
                     .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
             }
+            true
+        }
+        KeyboardActionListener.CustomAction.CANCEL_DELETE_SELECT -> {
+            // collapse the selection back to where the swipe started, so releasing deletes nothing
+            if (selText != null) {
+                inputLogic.setExpectCursorMove()
+                connection.setSelection(selOrigin + selAnchor, selOrigin + selAnchor)
+            }
+            performHapticFeedback(HapticEvent.KEY_PRESS)
             true
         }
         KeyboardActionListener.CustomAction.PERFORM_HAPTIC -> {

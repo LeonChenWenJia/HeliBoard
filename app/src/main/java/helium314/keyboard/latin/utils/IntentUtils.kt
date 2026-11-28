@@ -23,6 +23,11 @@ object IntentUtils {
         i(TAG, "Sent broadcast for intent number: $intentNumber")
     }
 
+    fun sendNumberedIntent(context: Context, number: Int) {
+        context.sendBroadcast(Intent(ACTION_SEND_INTENT).putExtra(EXTRA_NUMBER, number))
+        i(TAG, "Sent broadcast for intent number: $number")
+    }
+
     /** uses [type] with fallback to generic *\* if there is no activity */
     fun getResolvableTypeIntent(context: Context, type: String): Intent {
         val intent = Intent()

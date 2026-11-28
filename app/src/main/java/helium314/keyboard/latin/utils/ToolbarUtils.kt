@@ -187,6 +187,7 @@ private fun upgradeToolbarPref(prefs: SharedPreferences, pref: String, default: 
     }
     // likely not needed, but better prepare for possibility of key removal
     list.removeAll {
+        if (it.startsWith(SHORTCUT_PREFIX)) return@removeAll false
         try {
             ToolbarKey.valueOf(it.substringBefore(Separators.KV))
             false
@@ -197,39 +198,82 @@ private fun upgradeToolbarPref(prefs: SharedPreferences, pref: String, default: 
     prefs.edit { putString(pref, list.joinToString(Separators.ENTRY)) }
 }
 
+/** entries in the toolbar prefs for custom shortcut keys are named SHORTCUT_<id> */
+const val SHORTCUT_PREFIX = "SHORTCUT_"
+
+private val toolbarPrefsWithDefaults get() = listOf(
+    Triple(Settings.PREF_TOOLBAR_KEYS, defaultToolbarPref, true), // third: enabled by default for shortcuts that predate the lists
+    Triple(Settings.PREF_PINNED_TOOLBAR_KEYS, defaultPinnedToolbarPref, false),
+    Triple(Settings.PREF_CLIPBOARD_TOOLBAR_KEYS, defaultClipboardToolbarPref, false),
+)
+
+/**
+ * Makes sure every custom shortcut has an entry in each toolbar pref, and removes entries of deleted shortcuts.
+ * Shortcuts without entries (created before they were part of the lists) are enabled in the main toolbar only.
+ */
+fun syncShortcutToolbarEntries(prefs: SharedPreferences) {
+    val ids = readToolbarShortcuts(prefs).map { it.id }.toSet()
+    for ((pref, default, enabled) in toolbarPrefsWithDefaults) {
+        val old = prefs.getString(pref, default)!!.split(Separators.ENTRY)
+        val list = old.filter { !it.startsWith(SHORTCUT_PREFIX) || it.substringBefore(Separators.KV).removePrefix(SHORTCUT_PREFIX) in ids }.toMutableList()
+        ids.forEach { id ->
+            if (list.none { it.startsWith(SHORTCUT_PREFIX + id + Separators.KV) })
+                list.add(SHORTCUT_PREFIX + id + Separators.KV + enabled)
+        }
+        if (list != old) prefs.edit { putString(pref, list.joinToString(Separators.ENTRY)) }
+    }
+}
+
+/** adds entries for a new shortcut: enabled in the main toolbar and pinned keys, disabled in the clipboard toolbar */
+fun addShortcutToolbarEntries(prefs: SharedPreferences, id: String) {
+    for ((pref, default, _) in toolbarPrefsWithDefaults) {
+        val enabled = pref != Settings.PREF_CLIPBOARD_TOOLBAR_KEYS
+        val value = prefs.getString(pref, default)!! + Separators.ENTRY + SHORTCUT_PREFIX + id + Separators.KV + enabled
+        prefs.edit { putString(pref, value) }
+    }
+}
+
+/** enabled keys of the main toolbar; each item is a [ToolbarKey] or a [ToolbarShortcut] */
 fun getEnabledToolbarKeys(prefs: SharedPreferences) = getEnabledToolbarKeys(prefs, Settings.PREF_TOOLBAR_KEYS, defaultToolbarPref)
 
 fun getPinnedToolbarKeys(prefs: SharedPreferences) = getEnabledToolbarKeys(prefs, Settings.PREF_PINNED_TOOLBAR_KEYS, defaultPinnedToolbarPref)
 
 fun getEnabledClipboardToolbarKeys(prefs: SharedPreferences) = getEnabledToolbarKeys(prefs, Settings.PREF_CLIPBOARD_TOOLBAR_KEYS, defaultClipboardToolbarPref)
 
-fun addPinnedKey(prefs: SharedPreferences, key: ToolbarKey) {
+fun addPinnedKey(prefs: SharedPreferences, key: ToolbarKey) = addPinnedKey(prefs, key.name)
+
+fun addPinnedKey(prefs: SharedPreferences, name: String) {
     // remove the existing version of this key and add the enabled one after the last currently enabled key
     val string = prefs.getString(Settings.PREF_PINNED_TOOLBAR_KEYS, defaultPinnedToolbarPref)!!
     val keys = string.split(Separators.ENTRY).toMutableList()
-    keys.removeAll { it.startsWith(key.name + Separators.KV) }
+    keys.removeAll { it.startsWith(name + Separators.KV) }
     val lastEnabledIndex = keys.indexOfLast { it.endsWith("true") }
-    keys.add(lastEnabledIndex + 1, key.name + Separators.KV + "true")
+    keys.add(lastEnabledIndex + 1, name + Separators.KV + "true")
     prefs.edit { putString(Settings.PREF_PINNED_TOOLBAR_KEYS, keys.joinToString(Separators.ENTRY)) }
 }
 
-fun removePinnedKey(prefs: SharedPreferences, key: ToolbarKey) {
+fun removePinnedKey(prefs: SharedPreferences, key: ToolbarKey) = removePinnedKey(prefs, key.name)
+
+fun removePinnedKey(prefs: SharedPreferences, name: String) {
     // just set it to disabled
     val string = prefs.getString(Settings.PREF_PINNED_TOOLBAR_KEYS, defaultPinnedToolbarPref)!!
     val result = string.split(Separators.ENTRY).joinToString(Separators.ENTRY) {
-        if (it.startsWith(key.name + Separators.KV))
-            key.name + Separators.KV + "false"
+        if (it.startsWith(name + Separators.KV))
+            name + Separators.KV + "false"
         else it
     }
     prefs.edit { putString(Settings.PREF_PINNED_TOOLBAR_KEYS, result) }
 }
 
-private fun getEnabledToolbarKeys(prefs: SharedPreferences, pref: String, default: String): List<ToolbarKey> {
+private fun getEnabledToolbarKeys(prefs: SharedPreferences, pref: String, default: String): List<Any> {
+    syncShortcutToolbarEntries(prefs)
+    val shortcuts = readToolbarShortcuts(prefs).associateBy { it.id }
     val string = prefs.getString(pref, default)!!
     return string.split(Separators.ENTRY).mapNotNull {
         val split = it.split(Separators.KV)
         if (split.last() == "true") {
-            try {
+            if (split.first().startsWith(SHORTCUT_PREFIX)) shortcuts[split.first().removePrefix(SHORTCUT_PREFIX)]
+            else try {
                 ToolbarKey.valueOf(split.first())
             } catch (_: IllegalArgumentException) {
                 null
@@ -382,5 +426,32 @@ class ToolbarFlickListener(private val onCodeInput: (Int) -> Unit) : View.OnTouc
             }
         }
         return flicked // swallow the rest of a flick so it does not click
+    }
+}
+
+/** Like [ToolbarFlickListener], for custom shortcut keys: flick up / down run the shortcut's flick actions. */
+class ShortcutFlickListener(private val shortcut: ToolbarShortcut) : View.OnTouchListener {
+    private var downX = 0f
+    private var downY = 0f
+    private var flicked = false
+
+    override fun onTouch(view: View, event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> { downX = event.x; downY = event.y; flicked = false }
+            MotionEvent.ACTION_MOVE -> if (!flicked && Settings.getValues().mFlickTyping) {
+                val dx = event.x - downX
+                val dy = event.y - downY
+                val threshold = Settings.getValues().mFlickThreshold * minOf(view.width, view.height)
+                if (Math.abs(dy) >= threshold && Math.abs(dy) > Math.abs(dx)) {
+                    val action = (if (dy < 0) shortcut.flickUp else shortcut.flickDown) ?: return false
+                    flicked = true
+                    view.cancelLongPress()
+                    view.isPressed = false
+                    AudioAndHapticFeedbackManager.getInstance().performHapticAndAudioFeedback(KeyCode.NOT_SPECIFIED, view, HapticEvent.KEY_PRESS)
+                    launchToolbarShortcut(view.context, shortcut, action)
+                }
+            }
+        }
+        return flicked
     }
 }

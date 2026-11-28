@@ -1,7 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.settings.dialogs
 
+import android.content.Intent
 import androidx.compose.foundation.clickable
+import androidx.compose.runtime.remember
+import helium314.keyboard.keyboard.KeyboardSwitcher
+import helium314.keyboard.latin.utils.ToolbarShortcut
+import helium314.keyboard.latin.utils.readToolbarShortcuts
+import helium314.keyboard.latin.utils.removeToolbarShortcut
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -56,6 +62,9 @@ fun ToolbarKeysCustomizer(
     val prefs = ctx.prefs()
     var showKeyCustomizer: ToolbarKey? by rememberSaveable { mutableStateOf(null) }
     var showDeletePrefConfirmDialog by rememberSaveable { mutableStateOf(false) }
+    var shortcutVersion by remember { mutableStateOf(0) } // bump to re-read the shortcut list
+    val shortcuts = remember(shortcutVersion) { readToolbarShortcuts(prefs) }
+    var showShortcut: ToolbarShortcut? by remember { mutableStateOf(null) }
     ThreeButtonAlertDialog(
         onDismissRequest = onDismissRequest,
         cancelButtonText = stringResource(R.string.dialog_close),
@@ -77,9 +86,44 @@ fun ToolbarKeysCustomizer(
                         Text(it.name.lowercase().getStringResourceOrName("", ctx))
                     }
                 }
+                items(shortcuts, key = { "shortcut_" + it.id }) { shortcut ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.clickable { showShortcut = shortcut }.fillParentMaxWidth()
+                    ) {
+                        Text(shortcut.label)
+                    }
+                }
             }
         },
     )
+    showShortcut?.let { shortcut ->
+        fun describe(action: String?) = when {
+            action == null -> ctx.getString(R.string.action_none)
+            action.startsWith("send:") -> "send intent " + action.removePrefix("send:")
+            else -> runCatching { Intent.parseUri(action, Intent.URI_INTENT_SCHEME).let { it.component?.packageName ?: it.action ?: it.dataString } }
+                .getOrNull() ?: action
+        }
+        ThreeButtonAlertDialog(
+            onDismissRequest = { showShortcut = null },
+            cancelButtonText = stringResource(R.string.dialog_close),
+            confirmButtonText = stringResource(R.string.delete),
+            onConfirmed = {
+                removeToolbarShortcut(ctx, shortcut.id)
+                showShortcut = null
+                shortcutVersion++
+                KeyboardSwitcher.getInstance().setThemeNeedsReload()
+            },
+            title = { Text(shortcut.label) },
+            content = {
+                Column {
+                    Text(stringResource(R.string.key_code) + ": " + describe(shortcut.intentUri))
+                    Text(stringResource(R.string.flick_up_code) + ": " + describe(shortcut.flickUp))
+                    Text(stringResource(R.string.flick_down_code) + ": " + describe(shortcut.flickDown))
+                }
+            },
+        )
+    }
     if (showKeyCustomizer != null) {
         val shownKey = showKeyCustomizer
         if (shownKey != null)

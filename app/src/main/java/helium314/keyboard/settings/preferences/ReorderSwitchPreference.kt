@@ -1,7 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.settings.preferences
 
+import android.graphics.BitmapFactory
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.unit.dp
+import helium314.keyboard.latin.settings.Settings
+import helium314.keyboard.latin.utils.SHORTCUT_PREFIX
+import helium314.keyboard.latin.utils.readToolbarShortcuts
+import helium314.keyboard.latin.utils.removeToolbarShortcut
+import helium314.keyboard.latin.utils.shortcutIconFile
+import helium314.keyboard.latin.utils.syncShortcutToolbarEntries
+import helium314.keyboard.settings.dialogs.AddToolbarShortcutDialog
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,6 +50,9 @@ fun ReorderSwitchPreference(setting: Setting, default: String) {
     if (showDialog) {
         val ctx = LocalContext.current
         val prefs = ctx.prefs()
+        syncShortcutToolbarEntries(prefs)
+        val shortcuts = readToolbarShortcuts(prefs).associateBy { SHORTCUT_PREFIX + it.id }
+        var showAdd by rememberSaveable { mutableStateOf(false) }
         val items = prefs.getString(setting.key, default)!!.split(Separators.ENTRY).map {
             val both = it.split(Separators.KV)
             KeyAndState(both.first(), both.last().toBoolean())
@@ -53,20 +71,39 @@ fun ReorderSwitchPreference(setting: Setting, default: String) {
             displayItem = { item ->
                 var checked by rememberSaveable { mutableStateOf(item.state) }
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    val shortcut = shortcuts[item.name]
+                    if (shortcut != null) {
+                        val bitmap = remember(shortcut.id) { BitmapFactory.decodeFile(shortcutIconFile(ctx, shortcut.id).path) }
+                        if (bitmap != null) Image(bitmap.asImageBitmap(), null, Modifier.size(24.dp))
+                        Text(shortcut.label, Modifier.weight(1f).padding(start = 8.dp))
+                        TextButton(onClick = { removeToolbarShortcut(ctx, shortcut.id); showDialog = false; KeyboardSwitcher.getInstance().setThemeNeedsReload() }) {
+                            Text(stringResource(R.string.delete))
+                        }
+                    } else {
                     KeyboardIconsSet.instance.GetIconOrEmpty(item.name)
                     val text = item.name.lowercase().getStringResourceOrName("", ctx)
                     val actualText = if (text != item.name.lowercase()) text
                         else item.name.lowercase().getStringResourceOrName("popup_keys_", ctx)
                     Text(actualText, Modifier.weight(1f))
+                    }
                     Switch(
                         checked = checked,
                         onCheckedChange = { item.state = it; checked = it }
                     )
                 }
             },
-            getKey = { it.name }
+            getKey = { it.name },
+            footer = if (setting.key in shortcutPrefs) {
+                { TextButton(onClick = { showAdd = true }) { Text(stringResource(R.string.toolbar_shortcuts_add)) } }
+            } else null
+        )
+        if (showAdd) AddToolbarShortcutDialog(
+            onDismissRequest = { showAdd = false },
+            onAdded = { showAdd = false; showDialog = false; KeyboardSwitcher.getInstance().setThemeNeedsReload() }
         )
     }
 }
+
+private val shortcutPrefs = setOf(Settings.PREF_TOOLBAR_KEYS, Settings.PREF_PINNED_TOOLBAR_KEYS, Settings.PREF_CLIPBOARD_TOOLBAR_KEYS)
 
 private class KeyAndState(var name: String, var state: Boolean)
