@@ -4,6 +4,9 @@ package helium314.keyboard.keyboard.clipboard
 
 import android.annotation.SuppressLint
 import android.graphics.Typeface
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.StyleSpan
 import android.util.TypedValue
 import android.view.LayoutInflater
 import android.view.MotionEvent
@@ -12,6 +15,7 @@ import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
+import helium314.keyboard.latin.ClipType
 import helium314.keyboard.latin.ClipboardHistoryEntry
 import helium314.keyboard.latin.ClipboardHistoryManager
 import helium314.keyboard.latin.R
@@ -41,9 +45,43 @@ class ClipboardAdapter(
         holder.setContent(getItem(position))
     }
 
-    private fun getItem(position: Int) = clipboardHistoryManager?.getHistoryEntry(position)
+    /** null if no filter is active, otherwise the entries to show (positions of the dao don't apply then) */
+    private var filtered: MutableList<ClipboardHistoryEntry>? = null
+    var typeFilter: ClipType? = null
+        private set
+    var query = ""
+        private set
+    val isFiltering get() = typeFilter != null || query.isNotEmpty()
 
-    override fun getItemCount() = clipboardHistoryManager?.getHistorySize() ?: 0
+    fun setFilter(type: ClipType?, query: String) {
+        typeFilter = type
+        this.query = query.trim()
+        refreshFilter()
+    }
+
+    /** recomputes the filtered list, and tells the RecyclerView everything may have changed */
+    fun refreshFilter() {
+        val tokens = query.lowercase().split(' ').filter { it.isNotEmpty() }
+        filtered = if (!isFiltering) null else clipboardHistoryManager?.getAllEntries()?.filter { entry ->
+            (typeFilter == null || entry.type == typeFilter)
+                && entry.matches(tokens)
+        }?.toMutableList()
+        notifyDataSetChanged()
+    }
+
+    private fun getItem(position: Int) = filtered?.getOrNull(position) ?: if (filtered != null) null else clipboardHistoryManager?.getHistoryEntry(position)
+
+    override fun getItemCount() = filtered?.size ?: clipboardHistoryManager?.getHistorySize() ?: 0
+
+    /** removes the entry at [position] (which may be a filtered position) from the data, the RecyclerView is notified by the caller */
+    fun removeAt(position: Int) {
+        val entry = getItem(position) ?: return
+        if (entry.isPinned) return
+        filtered?.removeAt(position)
+        clipboardHistoryManager?.removeEntryById(entry.id)
+    }
+
+    fun canRemove(position: Int) = getItem(position)?.isPinned == false
 
     inner class ViewHolder(
             view: View
@@ -83,11 +121,21 @@ class ClipboardAdapter(
             if (historyEntry.filename != null) {
                 historyEntry.setImageAndDescription(contentImageView, contentTextView)
             } else {
-                contentTextView.text = historyEntry.text?.take(1000) // truncate displayed text for performance reasons
+                contentTextView.text = displayText(historyEntry)
             }
             pinnedIconView.visibility = if (historyEntry.isPinned) View.VISIBLE else View.GONE
             contentImageView.visibility = if (historyEntry.filename != null) View.VISIBLE else View.GONE
             contentTextView.visibility = if (contentTextView.text.isNullOrEmpty()) View.GONE else View.VISIBLE
+        }
+
+        // truncate displayed text for performance reasons, a title is shown in bold above the content
+        private fun displayText(entry: ClipboardHistoryEntry): CharSequence {
+            val title = entry.title ?: return entry.text?.take(1000) ?: ""
+            val content = entry.text?.take(300) ?: ""
+            return SpannableStringBuilder(title).apply {
+                setSpan(StyleSpan(Typeface.BOLD), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                append('\n').append(content)
+            }
         }
 
         @SuppressLint("ClickableViewAccessibility")

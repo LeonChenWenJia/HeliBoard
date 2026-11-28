@@ -40,7 +40,7 @@ class ClipboardDao private constructor(private val db: Database) {
     private val cache = mutableListOf<ClipboardHistoryEntry>().apply {
         db.readableDatabase.query(
             TABLE,
-            arrayOf(COLUMN_ID, COLUMN_TIMESTAMP, COLUMN_PINNED, COLUMN_TEXT, COLUMN_FILE, COLUMN_MIME_TYPE),
+            arrayOf(COLUMN_ID, COLUMN_TIMESTAMP, COLUMN_PINNED, COLUMN_TEXT, COLUMN_FILE, COLUMN_MIME_TYPE, COLUMN_TITLE),
             null,
             null,
             null,
@@ -55,6 +55,7 @@ class ClipboardDao private constructor(private val db: Database) {
                     it.getStringOrNull(3),
                     it.getStringOrNull(4),
                     it.getStringOrNull(5)?.split('§')?.filter { it.isNotEmpty() },
+                    it.getStringOrNull(6),
                 ))
             }
         }
@@ -119,8 +120,9 @@ class ClipboardDao private constructor(private val db: Database) {
     }
 
     /** only public for restoring backups */
-    fun insertNewEntry(timestamp: Long, pinned: Boolean, text: String?, filename: String?, mimeTypes: List<String>?, context: Context?) {
-        val cv = ContentValues(5)
+    fun insertNewEntry(timestamp: Long, pinned: Boolean, text: String?, filename: String?, mimeTypes: List<String>?, context: Context?, title: String? = null) {
+        val cv = ContentValues(6)
+        cv.put(COLUMN_TITLE, title)
         cv.put(COLUMN_TIMESTAMP, timestamp)
         cv.put(COLUMN_PINNED, pinned)
         cv.put(COLUMN_TEXT, text)
@@ -129,7 +131,7 @@ class ClipboardDao private constructor(private val db: Database) {
         cv.put(COLUMN_MIME_TYPE, mimeTypes?.joinToString("§"))
         val rowId = db.writableDatabase.insert(TABLE, null, cv)
 
-        val entry = ClipboardHistoryEntry(rowId, timestamp, pinned, text, filename, mimeTypes)
+        val entry = ClipboardHistoryEntry(rowId, timestamp, pinned, text, filename, mimeTypes, title)
         if (filename != null && context != null)
             deleteIfSizeExceeded(context.prefs())
         cache.add(entry)
@@ -180,6 +182,10 @@ class ClipboardDao private constructor(private val db: Database) {
     // RecyclerView initiates this, so we don't call listener (or we'll get an IndexOutOfRangeException from RecyclerView)
     fun deleteClipAt(index: Int) {
         delete(listOf(cache[index]))
+    }
+
+    fun deleteClipSilently(id: Long) {
+        cache.firstOrNull { it.id == id }?.let { delete(listOf(it)) }
     }
 
     private fun delete(entries: List<ClipboardHistoryEntry>) = synchronized(this) {
@@ -233,6 +239,27 @@ class ClipboardDao private constructor(private val db: Database) {
     fun bump(id: Long) = synchronized(this) {
         val index = cache.indexOfFirst { it.id == id }
         if (index >= 0) updateTimestampAt(index, System.currentTimeMillis())
+    }
+
+    /** replaces the text of a text entry, but keeps position and everything else */
+    fun updateText(id: Long, newText: String) = synchronized(this) {
+        val entry = cache.firstOrNull { it.id == id && it.filename == null } ?: return@synchronized
+        if (newText.isEmpty() || cache.any { it.id != id && it.text == newText }) return@synchronized // keep texts unique, as addClip expects
+        entry.text = newText
+        val cv = ContentValues(1)
+        cv.put(COLUMN_TEXT, newText)
+        db.writableDatabase.update(TABLE, cv, "$COLUMN_ID = $id", null)
+        listener?.onClipsChanged()
+    }
+
+    /** sets or (for null / blank) removes the title of an entry */
+    fun rename(id: Long, title: String?) = synchronized(this) {
+        val entry = cache.firstOrNull { it.id == id } ?: return@synchronized
+        entry.title = title?.trim()?.takeIf { it.isNotEmpty() }
+        val cv = ContentValues(1)
+        cv.put(COLUMN_TITLE, entry.title)
+        db.writableDatabase.update(TABLE, cv, "$COLUMN_ID = $id", null)
+        listener?.onClipsChanged()
     }
 
     fun clearNonPinned() {
@@ -303,6 +330,7 @@ class ClipboardDao private constructor(private val db: Database) {
         private const val COLUMN_TEXT = "TEXT" // we could enforce unique text, but that's only necessary if we can drop the cache (later)
         private const val COLUMN_FILE = "FILE" // path relative to files dir
         private const val COLUMN_MIME_TYPE = "MIME_TYPE" // for files, actually a list of mime types according to clipboard description
+        private const val COLUMN_TITLE = "TITLE" // optional user-defined name
         const val CREATE_TABLE = """
             CREATE TABLE $TABLE (
                 $COLUMN_ID INTEGER PRIMARY KEY,
@@ -313,6 +341,7 @@ class ClipboardDao private constructor(private val db: Database) {
         """
 
         const val ADD_FILE_COLUMN = "ALTER TABLE $TABLE ADD COLUMN $COLUMN_FILE TEXT"
+        const val ADD_TITLE_COLUMN = "ALTER TABLE $TABLE ADD COLUMN $COLUMN_TITLE TEXT"
         const val ADD_MIME_TYPE_COLUMN = "ALTER TABLE $TABLE ADD COLUMN $COLUMN_MIME_TYPE TEXT"
 
         private var instance: ClipboardDao? = null

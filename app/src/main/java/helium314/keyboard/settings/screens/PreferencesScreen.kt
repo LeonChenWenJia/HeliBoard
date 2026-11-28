@@ -28,6 +28,7 @@ import helium314.keyboard.settings.SearchSettingsScreen
 import helium314.keyboard.settings.SettingsActivity
 import helium314.keyboard.settings.preferences.SliderPreference
 import helium314.keyboard.settings.preferences.SwitchPreference
+import helium314.keyboard.settings.preferences.TextInputPreference
 import helium314.keyboard.latin.utils.Theme
 import helium314.keyboard.settings.initPreview
 import helium314.keyboard.settings.preferences.SwitchPreferenceWithEmojiDictWarning
@@ -88,6 +89,7 @@ fun PreferencesScreen(
         if (clipboardHistoryEnabled) Settings.PREF_CLIPBOARD_HISTORY_PINNED_FIRST else null,
         if (clipboardHistoryEnabled) Settings.PREF_CLIPBOARD_MOVE_TO_TOP_ON_PASTE else null,
         if (clipboardHistoryEnabled) Settings.PREF_CLIPBOARD_STORE_SENSITIVE else null,
+        if (clipboardHistoryEnabled) Settings.PREF_CLIPBOARD_IGNORED_APPS else null,
         if (clipboardHistoryEnabled) Settings.PREF_CLIPBOARD_USE_FILES else null,
         if (clipboardHistoryEnabled && prefs.getBoolean(Settings.PREF_CLIPBOARD_USE_FILES, Defaults.PREF_CLIPBOARD_USE_FILES))
             Settings.PREF_CLIPBOARD_FILES_SIZE_LIMIT else null,
@@ -228,6 +230,10 @@ fun createPreferencesSettings(context: Context) = listOf(
     Setting(context, Settings.PREF_CLIPBOARD_STORE_SENSITIVE, R.string.clipboard_store_sensitive,
         R.string.clipboard_store_sensitive_summary) {
         SwitchPreference(it, Defaults.PREF_CLIPBOARD_STORE_SENSITIVE)
+    },
+    Setting(context, Settings.PREF_CLIPBOARD_IGNORED_APPS, R.string.clipboard_ignored_apps,
+        R.string.clipboard_ignored_apps_summary) {
+        TextInputPreference(it, Defaults.PREF_CLIPBOARD_IGNORED_APPS)
     },
     Setting(context, Settings.PREF_CLIPBOARD_HISTORY_PINNED_FIRST, R.string.clipboard_history_pinned_first) {
         SwitchPreference(it, Defaults.PREF_CLIPBOARD_HISTORY_PINNED_FIRST)

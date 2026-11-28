@@ -180,6 +180,7 @@ public final class Settings implements SharedPreferences.OnSharedPreferenceChang
     public static final String PREF_CLIPBOARD_USE_FILES = "clipboard_histor_usey_files";
     public static final String PREF_CLIPBOARD_FILES_SIZE_LIMIT = "clipboard_history_files_size_limit";
     public static final String PREF_CLIPBOARD_STORE_SENSITIVE = "clipboard_store_sensitive";
+    public static final String PREF_CLIPBOARD_IGNORED_APPS = "clipboard_ignored_apps";
     public static final String PREF_CLIPBOARD_MAX_ITEMS = "clipboard_max_items";
     public static final String PREF_CLIPBOARD_MOVE_TO_TOP_ON_PASTE = "clipboard_move_to_top_on_paste";
 

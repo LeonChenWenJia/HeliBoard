@@ -16,6 +16,7 @@ import android.provider.UserDictionary.Words
 import androidx.core.content.ContextCompat
 import helium314.keyboard.dictionarypack.DictionaryPackConstants
 import helium314.keyboard.keyboard.KeyboardSwitcher
+import helium314.keyboard.keyboard.clipboard.ClipboardInputActivity
 import helium314.keyboard.keyboard.emoji.EmojiSearchActivity
 import helium314.keyboard.latin.dictionary.ExpandableDictionaryUtils
 import helium314.keyboard.latin.dictionary.UserBinaryDictionary
@@ -63,6 +64,13 @@ class StuffReceiver(latinIME: LatinIME) {
         }
     }
 
+    private val clipboardInputReceiver: BroadcastReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action != ClipboardInputActivity.ACTION_DONE) return
+            latinIME.mHandler.postDelayed({ KeyboardSwitcher.getInstance().setClipboardKeyboard() }, 100)
+        }
+    }
+
     private val voiceInputReceiver: BroadcastReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (intent?.action != ACTION_VOICE_INPUT) return
@@ -98,6 +106,7 @@ class StuffReceiver(latinIME: LatinIME) {
         // if the sender and receiver are the same app, see https://github.com/HeliBorg/HeliBoard/pull/1756
         ContextCompat.registerReceiver(context, dictionaryChangeReceiver, dictFilter, ContextCompat.RECEIVER_EXPORTED)
 
+        ContextCompat.registerReceiver(context, clipboardInputReceiver, IntentFilter(ClipboardInputActivity.ACTION_DONE), ContextCompat.RECEIVER_NOT_EXPORTED)
         ContextCompat.registerReceiver(context, emojiSearchReceiver, IntentFilter(EmojiSearchActivity.EMOJI_SEARCH_DONE_ACTION), ContextCompat.RECEIVER_NOT_EXPORTED)
 
         // exported on purpose: lets automation apps (e.g. MacroDroid) trigger voice input
@@ -121,6 +130,7 @@ class StuffReceiver(latinIME: LatinIME) {
         context.unregisterReceiver(dictionaryChangeReceiver)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N)
             context.unregisterReceiver(restartAfterDeviceUnlockReceiver)
+        context.unregisterReceiver(clipboardInputReceiver)
         context.unregisterReceiver(emojiSearchReceiver)
         context.unregisterReceiver(voiceInputReceiver)
         unregisterAppsReceiver(context)
