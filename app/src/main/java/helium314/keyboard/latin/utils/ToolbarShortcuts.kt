@@ -26,8 +26,17 @@ import java.io.File
 data class ToolbarShortcut(val id: String, val label: String, val intentUri: String, val flickUp: String? = null, val flickDown: String? = null)
 
 private const val LAUNCHPAD_PACKAGE = "com.devrinth.launchpad"
-/** Built-in shortcut that always shows in the toolbar and starts Launchpad Search. */
+private const val BITWARDEN_PACKAGE = "com.x8bit.bitwarden"
+/** Built-in shortcuts that always show in the toolbar and start an installed app. */
 val launchpadShortcut = ToolbarShortcut("builtin_launchpad", "Launchpad Search", "")
+val bitwardenShortcut = ToolbarShortcut("builtin_bitwarden", "Bitwarden", "")
+val builtinShortcuts = listOf(launchpadShortcut, bitwardenShortcut)
+
+private fun builtinPackage(shortcut: ToolbarShortcut) = when (shortcut.id) {
+    launchpadShortcut.id -> LAUNCHPAD_PACKAGE
+    bitwardenShortcut.id -> BITWARDEN_PACKAGE
+    else -> null
+}
 
 private const val PREF_TOOLBAR_SHORTCUTS = "toolbar_shortcuts"
 
@@ -112,9 +121,14 @@ fun createShortcutToolbarKey(context: Context, shortcut: ToolbarShortcut): Image
     button.tag = shortcut
     button.contentDescription = shortcut.label
     val file = iconFile(context, shortcut.id)
-    if (shortcut.id == launchpadShortcut.id) {
-        runCatching { button.setImageDrawable(context.packageManager.getApplicationIcon(LAUNCHPAD_PACKAGE)) }
-        return button // app's own icon; if not installed the button stays blank but does nothing harmful
+    builtinPackage(shortcut)?.let { pkg ->
+        val icon = runCatching { context.packageManager.getApplicationIcon(pkg) }.getOrNull()
+        if (icon != null) {
+            val size = context.resources.getDimensionPixelSize(R.dimen.config_suggestions_strip_height) * 2 / 3
+            button.setImageBitmap(Bitmap.createScaledBitmap(icon.toBitmap(), size, size, true))
+            button.clearColorFilter() // keep the app's own colors
+        } else button.setImageResource(R.drawable.ic_link) // not installed: generic icon
+        return button
     }
     val bitmap = if (file.exists()) BitmapFactory.decodeFile(file.path) else null
     if (bitmap != null) {
@@ -132,8 +146,9 @@ fun launchToolbarShortcut(context: Context, shortcut: ToolbarShortcut, action: S
             IntentUtils.sendNumberedIntent(context, action.removePrefix("send:").toInt())
             return
         }
-        val intent = if (shortcut.id == launchpadShortcut.id)
-            context.packageManager.getLaunchIntentForPackage(LAUNCHPAD_PACKAGE)
+        val pkg = builtinPackage(shortcut)
+        val intent = if (pkg != null)
+            context.packageManager.getLaunchIntentForPackage(pkg)
         else Intent.parseUri(action, Intent.URI_INTENT_SCHEME)
         if (intent == null) { // app not installed
             Toast.makeText(context, context.getString(R.string.toolbar_shortcut_failed, shortcut.label), Toast.LENGTH_SHORT).show()
