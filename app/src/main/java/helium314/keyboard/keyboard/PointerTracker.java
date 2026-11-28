@@ -1411,6 +1411,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         if (code == KeyCode.LANGUAGE_SWITCH || code == KeyCode.SYMBOL_ALPHA) {
             // Long pressing the language switch or ?123 key invokes IME switcher dialog.
             if (sListener.onCustomRequest(KeyboardActionListener.CustomAction.SHOW_INPUT_METHOD_PICKER)) {
+                if (code == KeyCode.SYMBOL_ALPHA) sListener.onLongPressAlphaSymbolForNumpad(); // undo the layout switch done on press
                 cancelKeyTracking();
                 sListener.onReleaseKey(code, false);
                 return;
@@ -1500,7 +1501,8 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         if (key == null) return;
         if (key.getCode() == Constants.CODE_ENTER) return; // no popup, drag to center and flicks instead
         if (key.getCode() == KeyCode.DELETE) return; // long press repeats delete, drag selects
-        if (!Settings.getValues().mKeyLongpressEnabled && key.getCode() != KeyCode.SHIFT) return; // shift lock stays available
+        // shift lock and the ?123 IME switcher stay available
+        if (!Settings.getValues().mKeyLongpressEnabled && key.getCode() != KeyCode.SHIFT && key.getCode() != KeyCode.SYMBOL_ALPHA) return;
         if (!key.isLongPressEnabled()) return;
         // Caveat: Please note that isLongPressEnabled() can be true even if the current key
         // doesn't have its popup keys. (e.g. spacebar, globe key) If we are in the dragging finger
