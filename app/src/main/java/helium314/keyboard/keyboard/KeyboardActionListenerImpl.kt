@@ -274,9 +274,11 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
             connection.finishComposingText()
             val ic = latinIME.currentInputConnection
             if (ic != null) {
-                // delete back to the start of the line
+                // delete back to the start of the line, then the newline and the whole previous line
                 val before = connection.getTextBeforeCursor(2000, 0)?.toString().orEmpty()
-                val count = before.length - (before.lastIndexOf('\n') + 1)
+                val lineStart = before.lastIndexOf('\n') + 1
+                val start = if (lineStart == 0) 0 else before.lastIndexOf('\n', lineStart - 2) + 1
+                val count = before.length - start
                 if (count > 0) ic.deleteSurroundingText(count, 0)
             }
             true

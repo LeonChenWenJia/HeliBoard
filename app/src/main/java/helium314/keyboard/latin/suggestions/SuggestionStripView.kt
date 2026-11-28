@@ -57,6 +57,7 @@ import helium314.keyboard.latin.utils.ToolbarShortcut
 import helium314.keyboard.latin.utils.SHORTCUT_PREFIX
 import helium314.keyboard.latin.utils.createShortcutToolbarKey
 import helium314.keyboard.latin.utils.launchToolbarShortcut
+import helium314.keyboard.latin.utils.launchpadShortcut
 import helium314.keyboard.latin.utils.readToolbarShortcuts
 import helium314.keyboard.latin.utils.dpToPx
 import helium314.keyboard.latin.utils.getEnabledToolbarKeys
@@ -173,6 +174,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
             setupKey(button, colors)
             toolbar.addView(button)
         }
+        toolbar.addView(createShortcutButton(launchpadShortcut, colors)) // built-in, always available
         for (item in getPinnedToolbarKeys(context.prefs())) {
             if (item is ToolbarShortcut) {
                 pinnedKeys.addView(createShortcutButton(item, colors))
@@ -375,7 +377,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
 
     override fun onLongClick(view: View): Boolean {
         (view.tag as? ToolbarShortcut)?.let { // no long press action except quick pin
-            if (Settings.getValues().mQuickPinToolbarKeys && view.parent === toolbar) toggleShortcutPin(it)
+            if (Settings.getValues().mQuickPinToolbarKeys && view.parent === toolbar && it.id != launchpadShortcut.id) toggleShortcutPin(it)
             return true
         }
         if (view.tag is ToolbarKey) {

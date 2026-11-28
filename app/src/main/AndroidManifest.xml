@@ -147,5 +147,6 @@ SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-only
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
+    <package android:name="com.devrinth.launchpad" />
     </queries>
 </manifest>
