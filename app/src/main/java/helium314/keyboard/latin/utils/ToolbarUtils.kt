@@ -218,7 +218,9 @@ fun syncShortcutToolbarEntries(prefs: SharedPreferences) {
         val list = old.filter { !it.startsWith(SHORTCUT_PREFIX) || it.substringBefore(Separators.KV).removePrefix(SHORTCUT_PREFIX) in ids }.toMutableList()
         ids.forEach { id ->
             if (list.none { it.startsWith(SHORTCUT_PREFIX + id + Separators.KV) }) {
-                val entry = SHORTCUT_PREFIX + id + Separators.KV + enabled
+                // built-in keys are pinned by default (only while the entry is missing, so unpinning later sticks)
+                val pinnedByDefault = isBuiltinShortcut(id) && pref == Settings.PREF_PINNED_TOOLBAR_KEYS
+                val entry = SHORTCUT_PREFIX + id + Separators.KV + (enabled || pinnedByDefault)
                 // built-in keys go first in the main toolbar so they are visible without scrolling
                 if (isBuiltinShortcut(id) && pref == Settings.PREF_TOOLBAR_KEYS) list.add(0, entry) else list.add(entry)
             }
