@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.latin.utils
 
+import android.app.ActivityOptions
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
@@ -29,12 +30,21 @@ private const val LAUNCHPAD_PACKAGE = "com.devrinth.launchpad"
 private const val BITWARDEN_PACKAGE = "com.x8bit.bitwarden"
 /** Built-in shortcuts that always show in the toolbar and start an installed app. */
 val launchpadShortcut = ToolbarShortcut("builtin_launchpad", "Launchpad Search", "")
-val bitwardenShortcut = ToolbarShortcut("builtin_bitwarden", "Bitwarden", "")
-val builtinShortcuts = listOf(launchpadShortcut, bitwardenShortcut)
+private const val AUTHY_PACKAGE = "com.authy.authy"
+private const val TASKLINER_PACKAGE = "com.taskliner.app"
+/** Action prefix: launch the app of the given package in the ColorOS floating window. */
+private const val FLOAT_PREFIX = "float:"
+/** Bitwarden opens floating; flick down opens Authy floating. */
+val bitwardenShortcut = ToolbarShortcut("builtin_bitwarden", "Bitwarden", FLOAT_PREFIX + BITWARDEN_PACKAGE, flickDown = FLOAT_PREFIX + AUTHY_PACKAGE)
+/** Opens Taskliner's quick capture sheet through its logseq://mobile/go/date-capture deep link. */
+val tasklinerShortcut = ToolbarShortcut("builtin_taskliner", "Taskliner capture",
+    "intent:logseq://mobile/go/date-capture#Intent;action=android.intent.action.VIEW;package=$TASKLINER_PACKAGE;end")
+val builtinShortcuts = listOf(launchpadShortcut, bitwardenShortcut, tasklinerShortcut)
 
 private fun builtinPackage(shortcut: ToolbarShortcut) = when (shortcut.id) {
     launchpadShortcut.id -> LAUNCHPAD_PACKAGE
     bitwardenShortcut.id -> BITWARDEN_PACKAGE
+    tasklinerShortcut.id -> TASKLINER_PACKAGE
     else -> null
 }
 
@@ -171,12 +181,18 @@ fun launchToolbarShortcut(context: Context, shortcut: ToolbarShortcut, action: S
             IntentUtils.sendNumberedIntent(context, action.removePrefix("send:").toInt())
             return
         }
+        if (action.startsWith(FLOAT_PREFIX)) {
+            val pkg = action.removePrefix(FLOAT_PREFIX)
+            val intent = context.packageManager.getLaunchIntentForPackage(pkg)
+            if (intent == null) toastFailed(context, shortcut) else launchFloating(context, intent)
+            return
+        }
         val pkg = builtinPackage(shortcut)
-        val intent = if (pkg != null)
+        val intent = if (action.isEmpty() && pkg != null)
             context.packageManager.getLaunchIntentForPackage(pkg)
         else Intent.parseUri(action, Intent.URI_INTENT_SCHEME)
         if (intent == null) { // app not installed
-            Toast.makeText(context, context.getString(R.string.toolbar_shortcut_failed, shortcut.label), Toast.LENGTH_SHORT).show()
+            toastFailed(context, shortcut)
             return
         }
         context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -184,6 +200,16 @@ fun launchToolbarShortcut(context: Context, shortcut: ToolbarShortcut, action: S
         Log.w("ToolbarShortcuts", "could not start shortcut ${shortcut.label}", e)
         Toast.makeText(context, context.getString(R.string.toolbar_shortcut_failed, shortcut.label), Toast.LENGTH_SHORT).show()
     }
+}
+
+private fun toastFailed(context: Context, shortcut: ToolbarShortcut) =
+    Toast.makeText(context, context.getString(R.string.toolbar_shortcut_failed, shortcut.label), Toast.LENGTH_SHORT).show()
+
+/** Starts the activity in the ColorOS native floating window (windowing mode 100, OplusZoomWindowManager.WINDOWING_MODE_ZOOM). No permission needed. */
+fun launchFloating(context: Context, intent: Intent) {
+    val options = ActivityOptions.makeBasic().toBundle()
+    options.putInt("android.activity.windowingMode", 100)
+    context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), options)
 }
 
 private fun Drawable.toBitmap(): Bitmap {

@@ -149,5 +149,7 @@ SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-only
         </intent>
         <package android:name="com.devrinth.launchpad" />
         <package android:name="com.x8bit.bitwarden" />
+        <package android:name="com.authy.authy" />
+        <package android:name="com.taskliner.app" />
     </queries>
 </manifest>
