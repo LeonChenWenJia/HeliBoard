@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.latin.utils
 
+import android.app.ActivityOptions
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
@@ -25,9 +26,40 @@ import java.io.File
  */
 data class ToolbarShortcut(val id: String, val label: String, val intentUri: String, val flickUp: String? = null, val flickDown: String? = null)
 
+private const val LAUNCHPAD_PACKAGE = "com.devrinth.launchpad"
+private const val BITWARDEN_PACKAGE = "com.x8bit.bitwarden"
+/** Built-in shortcuts that always show in the toolbar and start an installed app. */
+val launchpadShortcut = ToolbarShortcut("builtin_launchpad", "Launchpad Search", "")
+private const val AUTHY_PACKAGE = "com.authy.authy"
+private const val TASKLINER_PACKAGE = "com.taskliner.app"
+/** Action prefix: launch the app of the given package in the ColorOS floating window. */
+private const val FLOAT_PREFIX = "float:"
+/** Bitwarden opens floating; flick down opens Authy floating. */
+val bitwardenShortcut = ToolbarShortcut("builtin_bitwarden", "Bitwarden", FLOAT_PREFIX + BITWARDEN_PACKAGE, flickDown = FLOAT_PREFIX + AUTHY_PACKAGE)
+/** Opens Taskliner's quick capture sheet through its logseq://mobile/go/date-capture deep link. */
+val tasklinerShortcut = ToolbarShortcut("builtin_taskliner", "Taskliner capture",
+    "intent:logseq://mobile/go/date-capture#Intent;action=android.intent.action.VIEW;package=$TASKLINER_PACKAGE;end")
+val builtinShortcuts = listOf(launchpadShortcut, bitwardenShortcut, tasklinerShortcut)
+
+private fun builtinPackage(shortcut: ToolbarShortcut) = when (shortcut.id) {
+    launchpadShortcut.id -> LAUNCHPAD_PACKAGE
+    bitwardenShortcut.id -> BITWARDEN_PACKAGE
+    tasklinerShortcut.id -> TASKLINER_PACKAGE
+    else -> null
+}
+
 private const val PREF_TOOLBAR_SHORTCUTS = "toolbar_shortcuts"
 
-fun readToolbarShortcuts(prefs: SharedPreferences): List<ToolbarShortcut> = runCatching {
+/** The built-in app shortcuts followed by the user's own ones. */
+fun readToolbarShortcuts(prefs: SharedPreferences): List<ToolbarShortcut> = builtinShortcuts + readUserShortcuts(prefs)
+
+fun isBuiltinShortcut(id: String) = builtinShortcuts.any { it.id == id }
+
+/** App icon of a built-in shortcut, null if the app is not installed or the shortcut is not built-in. */
+fun builtinShortcutIcon(context: Context, shortcut: ToolbarShortcut): Bitmap? =
+    builtinPackage(shortcut)?.let { runCatching { context.packageManager.getApplicationIcon(it).toBitmap() }.getOrNull() }
+
+private fun readUserShortcuts(prefs: SharedPreferences): List<ToolbarShortcut> = runCatching {
     val array = JSONArray(prefs.getString(PREF_TOOLBAR_SHORTCUTS, "[]"))
     (0 until array.length()).map {
         val o = array.getJSONObject(it)
@@ -64,7 +96,7 @@ fun addToolbarShortcutFromResult(context: Context, data: Intent?): Boolean {
         file.outputStream().use { out -> it.compress(Bitmap.CompressFormat.PNG, 100, out) }
     }
     val prefs = context.prefs()
-    writeToolbarShortcuts(prefs, readToolbarShortcuts(prefs) + ToolbarShortcut(id, label, intent.toUri(Intent.URI_INTENT_SCHEME)))
+    writeToolbarShortcuts(prefs, readUserShortcuts(prefs) + ToolbarShortcut(id, label, intent.toUri(Intent.URI_INTENT_SCHEME)))
     addShortcutToolbarEntries(prefs, id)
     return true
 }
@@ -84,13 +116,29 @@ fun addBitwardenToolbarShortcut(context: Context) {
     file.parentFile?.mkdirs()
     file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     val prefs = context.prefs()
-    writeToolbarShortcuts(prefs, readToolbarShortcuts(prefs) + ToolbarShortcut(id, "Bitwarden", "send:1", flickUp = "send:3", flickDown = "send:2"))
+    writeToolbarShortcuts(prefs, readUserShortcuts(prefs) + ToolbarShortcut(id, "Bitwarden", "send:1", flickUp = "send:3", flickDown = "send:2"))
     addShortcutToolbarEntries(prefs, id)
 }
 
-fun removeToolbarShortcut(context: Context, id: String) {
+/** Adds a user shortcut that launches any installed app, using the app's own icon. Returns false if the app has no launch intent. */
+fun addAppToolbarShortcut(context: Context, packageName: String, label: String): Boolean {
+    val intent = context.packageManager.getLaunchIntentForPackage(packageName) ?: return false
+    val id = System.currentTimeMillis().toString()
+    runCatching {
+        val file = iconFile(context, id)
+        file.parentFile?.mkdirs()
+        file.outputStream().use { context.packageManager.getApplicationIcon(packageName).toBitmap().compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
     val prefs = context.prefs()
-    writeToolbarShortcuts(prefs, readToolbarShortcuts(prefs).filterNot { it.id == id })
+    writeToolbarShortcuts(prefs, readUserShortcuts(prefs) + ToolbarShortcut(id, label, intent.toUri(Intent.URI_INTENT_SCHEME)))
+    addShortcutToolbarEntries(prefs, id)
+    return true
+}
+
+fun removeToolbarShortcut(context: Context, id: String) {
+    if (isBuiltinShortcut(id)) return
+    val prefs = context.prefs()
+    writeToolbarShortcuts(prefs, readUserShortcuts(prefs).filterNot { it.id == id })
     syncShortcutToolbarEntries(prefs) // drops the entries of the removed shortcut
     iconFile(context, id).delete()
 }
@@ -108,6 +156,15 @@ fun createShortcutToolbarKey(context: Context, shortcut: ToolbarShortcut): Image
     button.tag = shortcut
     button.contentDescription = shortcut.label
     val file = iconFile(context, shortcut.id)
+    builtinPackage(shortcut)?.let { pkg ->
+        val icon = runCatching { context.packageManager.getApplicationIcon(pkg) }.getOrNull()
+        if (icon != null) {
+            val size = context.resources.getDimensionPixelSize(R.dimen.config_suggestions_strip_height) * 2 / 3
+            button.setImageBitmap(Bitmap.createScaledBitmap(icon.toBitmap(), size, size, true))
+            button.clearColorFilter() // keep the app's own colors
+        } else button.setImageResource(R.drawable.ic_link) // not installed: generic icon
+        return button
+    }
     val bitmap = if (file.exists()) BitmapFactory.decodeFile(file.path) else null
     if (bitmap != null) {
         val size = context.resources.getDimensionPixelSize(R.dimen.config_suggestions_strip_height) * 2 / 3
@@ -124,12 +181,35 @@ fun launchToolbarShortcut(context: Context, shortcut: ToolbarShortcut, action: S
             IntentUtils.sendNumberedIntent(context, action.removePrefix("send:").toInt())
             return
         }
-        val intent = Intent.parseUri(action, Intent.URI_INTENT_SCHEME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        context.startActivity(intent)
+        if (action.startsWith(FLOAT_PREFIX)) {
+            val pkg = action.removePrefix(FLOAT_PREFIX)
+            val intent = context.packageManager.getLaunchIntentForPackage(pkg)
+            if (intent == null) toastFailed(context, shortcut) else launchFloating(context, intent)
+            return
+        }
+        val pkg = builtinPackage(shortcut)
+        val intent = if (action.isEmpty() && pkg != null)
+            context.packageManager.getLaunchIntentForPackage(pkg)
+        else Intent.parseUri(action, Intent.URI_INTENT_SCHEME)
+        if (intent == null) { // app not installed
+            toastFailed(context, shortcut)
+            return
+        }
+        context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     } catch (e: Exception) {
         Log.w("ToolbarShortcuts", "could not start shortcut ${shortcut.label}", e)
         Toast.makeText(context, context.getString(R.string.toolbar_shortcut_failed, shortcut.label), Toast.LENGTH_SHORT).show()
     }
+}
+
+private fun toastFailed(context: Context, shortcut: ToolbarShortcut) =
+    Toast.makeText(context, context.getString(R.string.toolbar_shortcut_failed, shortcut.label), Toast.LENGTH_SHORT).show()
+
+/** Starts the activity in the ColorOS native floating window (windowing mode 100, OplusZoomWindowManager.WINDOWING_MODE_ZOOM). No permission needed. */
+fun launchFloating(context: Context, intent: Intent) {
+    val options = ActivityOptions.makeBasic().toBundle()
+    options.putInt("android.activity.windowingMode", 100)
+    context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), options)
 }
 
 private fun Drawable.toBitmap(): Bitmap {

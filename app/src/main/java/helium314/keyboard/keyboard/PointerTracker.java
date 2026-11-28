@@ -1289,11 +1289,11 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         return popupKeys != null && index < popupKeys.length ? index : FLICK_BASE_KEY;
     }
 
-    /** Comma flicked down types '/', period flicked down types '>' and up types '<' (alphabet keyboards only). */
+    /** Comma flicked down types '/' and up types '%', period flicked down types '>' and up types '<' (alphabet keyboards only). */
     private int getFlickChar(final Key flickKey, final int index) {
         if (mKeyboard == null || !mKeyboard.mId.getElement().isAlphabet()) return 0;
         final int code = flickKey.getCode();
-        if (code == ',' && index == 0) return '/';
+        if (code == ',') return index == 0 ? '/' : index == 3 ? '%' : 0;
         if (code == '.') return index == 0 ? '>' : index == 3 ? '<' : 0;
         return 0;
     }
@@ -1408,15 +1408,17 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
             sListener.onReleaseKey(popupKeyCode, false);
             return;
         }
-        if (code == KeyCode.LANGUAGE_SWITCH || code == KeyCode.SYMBOL_ALPHA) {
-            // Long pressing the language switch or ?123 key invokes IME switcher dialog.
+        if (code == KeyCode.LANGUAGE_SWITCH || isLayoutSwitchKey(code)) {
+            // Long pressing the language switch or a ?123 / ABC key invokes IME switcher dialog.
             if (sListener.onCustomRequest(KeyboardActionListener.CustomAction.SHOW_INPUT_METHOD_PICKER)) {
+                if (code == KeyCode.SYMBOL_ALPHA) sListener.onLongPressAlphaSymbolForNumpad(); // undo the layout switch done on press
+                mFlickKey = null; // the long press consumed this touch: no flick and no tap action on release
                 cancelKeyTracking();
                 sListener.onReleaseKey(code, false);
                 return;
             }
         }
-        if (code == KeyCode.SYMBOL_ALPHA) return;
+        if (isLayoutSwitchKey(code)) return;
 
         setReleasedKeyGraphics(key, false);
         final PopupKeysPanel popupKeysPanel = sDrawingProxy.showPopupKeysKeyboard(key, this);
@@ -1431,6 +1433,10 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
             mKeySwipeAllowed = false;
             sInKeySwipe = false;
         }
+    }
+
+    private static boolean isLayoutSwitchKey(final int code) {
+        return code == KeyCode.SYMBOL_ALPHA || code == KeyCode.ALPHA || code == KeyCode.SYMBOL;
     }
 
     private void cancelKeyTracking() {
@@ -1500,7 +1506,8 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         if (key == null) return;
         if (key.getCode() == Constants.CODE_ENTER) return; // no popup, drag to center and flicks instead
         if (key.getCode() == KeyCode.DELETE) return; // long press repeats delete, drag selects
-        if (!Settings.getValues().mKeyLongpressEnabled && key.getCode() != KeyCode.SHIFT) return; // shift lock stays available
+        // shift lock and the ?123 IME switcher stay available
+        if (!Settings.getValues().mKeyLongpressEnabled && key.getCode() != KeyCode.SHIFT && !isLayoutSwitchKey(key.getCode())) return;
         if (!key.isLongPressEnabled()) return;
         // Caveat: Please note that isLongPressEnabled() can be true even if the current key
         // doesn't have its popup keys. (e.g. spacebar, globe key) If we are in the dragging finger
@@ -1513,14 +1520,6 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
             sIsShiftLongPressSuppressed = false;
             return;
         }
-        if (code == KeyCode.SYMBOL_ALPHA
-            && (!Settings.getValues().mLongPressSymbolsForNumpad
-                || mKeyboard.mId.getElement() != KeyboardElement.SYMBOLS
-            )
-        ) {
-            return;
-        }
-
         int delay = getLongPressTimeout(code);
         if (delay <= 0) return;
         sTimerProxy.startLongPressTimerOf(this, delay);
@@ -1529,7 +1528,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
     private int getLongPressTimeout(int code) {
         int longpressTimeout = Settings.getValues().mKeyLongpressTimeout;
         return switch (code) {
-            case Constants.CODE_SPACE, KeyCode.SHIFT, KeyCode.SYMBOL_ALPHA
+            case Constants.CODE_SPACE, KeyCode.SHIFT, KeyCode.SYMBOL_ALPHA, KeyCode.ALPHA, KeyCode.SYMBOL
                 // We use slightly longer timeout for space, shift-lock, and the numpad long-press.
                 -> longpressTimeout * 3 / 2
             ;

@@ -183,9 +183,9 @@ class KeyboardState(private val switchActions: SwitchActions) {
     }
 
     fun onLongPressAlphaSymbolForNumpad() {
-        // We want sliding input to return to the original layout, so
-        // don't remember the layout shown momentarily when holding
-        loadLayout(Utility.NUMPAD)
+        // The numpad long-press is gone: long-pressing ?123 opens the IME switcher instead.
+        // Pressing the key already switched the layout, so go back to the previous one.
+        loadPreviousLayout(0, recapitalizeMode)
     }
 
     fun toggleLayout(layout: Utility, autoCapsFlags: Int, recapitalizeMode: RecapitalizeMode?) {

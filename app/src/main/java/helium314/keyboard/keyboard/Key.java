@@ -1183,7 +1183,9 @@ public class Key implements Comparable<Key> {
             // action flags don't need to be specified, they can be deduced from the key
             if (mCode == Constants.CODE_SPACE
                     || mCode == KeyCode.LANGUAGE_SWITCH
-                    || (mCode == KeyCode.SYMBOL_ALPHA && !params.mId.getElement().isAlphabet())
+                    || mCode == KeyCode.SYMBOL_ALPHA
+                    || mCode == KeyCode.ALPHA // numpad / phone layouts: ABC and ?123 keys also open the IME switcher
+                    || mCode == KeyCode.SYMBOL
             )
                 actionFlags |= ACTION_FLAGS_ENABLE_LONG_PRESS;
             if (mCode <= Constants.CODE_SPACE && mCode != KeyCode.MULTIPLE_CODE_POINTS && mIconName == null)

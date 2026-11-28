@@ -91,6 +91,7 @@ fun ToolbarKeysCustomizer(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.clickable { showShortcut = shortcut }.fillParentMaxWidth()
                     ) {
+                        ShortcutIcon(shortcut)
                         Text(shortcut.label)
                     }
                 }

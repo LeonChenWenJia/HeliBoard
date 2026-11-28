@@ -583,8 +583,7 @@ public class KeyboardView extends View {
             final float charH = TypefaceUtils.getReferenceCharHeight(paint);
             final float charW = TypefaceUtils.getReferenceCharWidth(paint);
             final float hx = keyWidth - charW * 1.25f;
-            if (key.getCode() == '.')
-                canvas.drawText("<", hx, charH * 1.5f, paint);
+            canvas.drawText(key.getCode() == ',' ? "%" : "<", hx, charH * 1.5f, paint);
             canvas.drawText(key.getCode() == ',' ? "/" : ">", hx, keyHeight - charH * 0.5f, paint);
         }
 
