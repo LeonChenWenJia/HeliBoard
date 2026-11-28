@@ -203,6 +203,12 @@ class ClipboardHistoryView @JvmOverloads constructor(
 
     override fun onClick(view: View) {
         (view.tag as? ToolbarShortcut)?.let { launchToolbarShortcut(context, it); return }
+        if (view.tag == ToolbarKey.CLEAR_CLIPBOARD) {
+            ClipboardMenus.showClearMenu(context, view, clipboardHistoryManager) {
+                keyboardActionListener.onCodeInput(KeyCode.CLIPBOARD_CLEAR_HISTORY, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false)
+            }
+            return
+        }
         if (view.tag is ToolbarKey) {
             onClickToolbarKey(view) {
                 keyboardActionListener.onCodeInput(it, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false)
@@ -229,9 +235,28 @@ class ClipboardHistoryView @JvmOverloads constructor(
         val clipContent = clipboardHistoryManager.getHistoryEntryContent(clipId)
         if (clipContent?.filename != null) keyboardActionListener.onContent(clipContent.getContentInfo(context))
         else keyboardActionListener.onTextInput(clipContent?.text)
+        afterPaste(clipId)
+    }
+
+    private fun afterPaste(clipId: Long) {
         keyboardActionListener.onReleaseKey(KeyCode.NOT_SPECIFIED, false)
+        if (Settings.getValues().mClipboardMoveToTopOnPaste)
+            clipboardHistoryManager.bumpEntry(clipId)
         if (Settings.getValues().mAlphaAfterClipHistoryEntry)
             keyboardActionListener.onCodeInput(KeyCode.ALPHA, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false)
+    }
+
+    override fun onKeyLongPress(clipId: Long, view: View): Boolean {
+        val entry = clipboardHistoryManager.getHistoryEntryContent(clipId) ?: return false
+        ClipboardMenus.showEntryMenu(context, view, entry, clipboardHistoryManager) {
+            keyboardActionListener.onTextInput(it)
+            afterPaste(clipId)
+        }
+        return true
+    }
+
+    override fun onClipsChanged() {
+        clipboardAdapter.notifyDataSetChanged()
     }
 
     override fun onClipInserted(position: Int) {

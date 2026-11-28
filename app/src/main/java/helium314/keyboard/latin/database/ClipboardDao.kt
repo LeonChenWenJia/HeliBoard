@@ -27,6 +27,8 @@ class ClipboardDao private constructor(private val db: Database) {
         fun onClipInserted(position: Int)
         fun onClipsRemoved(position: Int, count: Int)
         fun onClipMoved(oldPosition: Int, newPosition: Int)
+        /** called when entries were removed at arbitrary positions, the whole list needs to be refreshed */
+        fun onClipsChanged() {}
     }
 
     var listener: Listener? = null
@@ -194,11 +196,43 @@ class ClipboardDao private constructor(private val db: Database) {
             return
 
         lastClearOldClips = SystemClock.elapsedRealtime()
-        val retentionTime = Settings.getValues()?.mClipboardHistoryRetentionTime ?: 121L
-        if (retentionTime > 120) return
-        val minTime = System.currentTimeMillis() - retentionTime * 60 * 1000L
-        val toRemove = cache.filter { it.timeStamp < minTime && !it.isPinned }
+        val values = Settings.getValues()
+        val retentionMillis = retentionToMillis(values?.mClipboardHistoryRetentionTime ?: 121L)
+        if (retentionMillis != null) {
+            val minTime = System.currentTimeMillis() - retentionMillis
+            delete(cache.filter { it.timeStamp < minTime && !it.isPinned })
+        }
+        trimToMaxItems(values?.mClipboardMaxItems ?: Defaults.PREF_CLIPBOARD_MAX_ITEMS)
+    }
+
+    /** removes the oldest non-pinned entries so there are at most [maxItems] entries in total (pinned ones don't count) */
+    fun trimToMaxItems(maxItems: Int) = synchronized(this) {
+        if (listener != null || maxItems > MAX_ITEMS_LIMIT) return@synchronized
+        val unpinned = cache.filter { !it.isPinned }.sortedByDescending { it.timeStamp }
+        if (unpinned.size > maxItems) delete(unpinned.drop(maxItems))
+    }
+
+    /** removes a single entry, also telling the listener (use [deleteClipAt] if the RecyclerView initiated the removal) */
+    fun deleteClipById(id: Long) = synchronized(this) {
+        val index = cache.indexOfFirst { it.id == id }
+        if (index < 0) return@synchronized
+        delete(listOf(cache[index]))
+        listener?.onClipsRemoved(index, 1)
+    }
+
+    /** removes non-pinned entries copied within the last [millis] milliseconds */
+    fun deleteNewerThan(millis: Long) = synchronized(this) {
+        val minTime = System.currentTimeMillis() - millis
+        val toRemove = cache.filter { !it.isPinned && it.timeStamp >= minTime }
+        if (toRemove.isEmpty()) return@synchronized
         delete(toRemove)
+        listener?.onClipsChanged()
+    }
+
+    /** moves the entry to the top (of its pinned / non-pinned group) */
+    fun bump(id: Long) = synchronized(this) {
+        val index = cache.indexOfFirst { it.id == id }
+        if (index >= 0) updateTimestampAt(index, System.currentTimeMillis())
     }
 
     fun clearNonPinned() {
@@ -247,6 +281,18 @@ class ClipboardDao private constructor(private val db: Database) {
 
     companion object {
         private const val TAG = "ClipboardDao"
+        private const val MAX_ITEMS_LIMIT = 1000 // values above mean no limit
+
+        /**
+         * Retention setting encoding (kept compatible with the old minutes-only setting):
+         * 1..120 -> minutes, 121 -> unlimited, 1001..1999 -> days = value - 1000, anything else -> unlimited
+         * Returns null for unlimited.
+         */
+        fun retentionToMillis(value: Long): Long? = when (value) {
+            in 1..120 -> value * 60_000L
+            in 1001..1999 -> (value - 1000) * 24 * 60 * 60_000L
+            else -> null
+        }
 
         private const val TABLE = "CLIPBOARD"
         // it's possible timestamp is not unique, so we use a separate ID
