@@ -27,11 +27,14 @@ class Database private constructor(context: Context, name: String = NAME) : SQLi
         if (oldVersion <= 3) {
             db.execSQL(ClipboardDao.ADD_TITLE_COLUMN)
         }
+        if (oldVersion <= 4) {
+            db.execSQL(ClipboardDao.ADD_OCR_TEXT_COLUMN)
+        }
     }
 
     companion object {
         private val TAG = Database::class.java.simpleName
-        private const val VERSION = 4
+        private const val VERSION = 5
         const val NAME = "heliboard.db"
         private var instance: Database? = null
         fun getInstance(context: Context): Database {
@@ -53,7 +56,7 @@ class Database private constructor(context: Context, name: String = NAME) : SQLi
                     if (clipDao == null) {
                         Log.e(TAG, "can't transfer clipboard data because ClipboardDao is null")
                     } else {
-                        otherDb.readableDatabase.rawQuery("SELECT TIMESTAMP, PINNED, TEXT, FILE, MIME_TYPE, TITLE FROM CLIPBOARD", null)
+                        otherDb.readableDatabase.rawQuery("SELECT TIMESTAMP, PINNED, TEXT, FILE, MIME_TYPE, TITLE, OCR_TEXT FROM CLIPBOARD", null)
                             .use {
                                 clipDao.clear()
                                 while (it.moveToNext()) {
@@ -65,6 +68,7 @@ class Database private constructor(context: Context, name: String = NAME) : SQLi
                                         it.getStringOrNull(4)?.split("§"),
                                         null,
                                         it.getStringOrNull(5),
+                                        it.getStringOrNull(6),
                                     )
                                 }
                             }

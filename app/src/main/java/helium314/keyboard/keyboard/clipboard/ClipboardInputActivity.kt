@@ -40,7 +40,8 @@ class ClipboardInputActivity : Activity() {
         clipId = intent.getLongExtra(EXTRA_ID, -1L)
         val dao = ClipboardDao.getInstance(this)
         val entry = dao?.getAll()?.firstOrNull { it.id == clipId }
-        val colors = Settings.getValues().mColors
+        // settings are not loaded if the keyboard process was just restarted and this activity was recreated
+        val colors = Settings.getValues()?.mColors ?: run { finish(); return }
         val bg = colors.get(ColorType.MAIN_BACKGROUND)
         val fg = colors.get(ColorType.KEY_TEXT)
         val dp = resources.displayMetrics.density
@@ -74,7 +75,7 @@ class ClipboardInputActivity : Activity() {
             val results = ListView(this)
             var shown = emptyList<ClipboardHistoryEntry>()
             fun label(e: ClipboardHistoryEntry) = (e.title?.let { "$it – " } ?: "") +
-                (e.text?.let { ClipboardMenus.toSingleLine(it).take(120) } ?: e.mimeTypes?.firstOrNull() ?: "")
+                ((e.text ?: e.ocrText)?.let { ClipboardMenus.toSingleLine(it).take(120) } ?: e.mimeTypes?.firstOrNull() ?: "")
             val adapter = object : ArrayAdapter<String>(this, android.R.layout.simple_list_item_1) {
                 override fun getView(position: Int, convertView: View?, parent: ViewGroup): View =
                     (super.getView(position, convertView, parent) as TextView).apply { setTextColor(fg); maxLines = 2 }

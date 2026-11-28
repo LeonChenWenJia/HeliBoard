@@ -119,6 +119,8 @@ dependencies {
     // androidx
     implementation("androidx.core:core-ktx:1.17.0") // 1.18.0 requires minSdk 23
     implementation("androidx.recyclerview:recyclerview:1.4.0")
+    implementation("com.google.mlkit:text-recognition:16.0.1") // bundled OCR model, for searching text in clipboard images
+    implementation("com.google.zxing:core:3.5.3") // QR codes in clipboard images
     implementation("androidx.autofill:autofill:1.3.0")
     implementation("androidx.viewpager2:viewpager2:1.1.0")
 

@@ -1402,6 +1402,19 @@ New dictionary:
     <string name="clipboard_detail_counts">%1$d characters, %2$d words</string>
     <string name="clipboard_detail_mime">Mime type: %1$s</string>
     <string name="clipboard_detail_title">Title: %1$s</string>
+    <string name="clipboard_action_paste_image_text">Paste text from image</string>
+    <string name="clipboard_action_move_up">Move up</string>
+    <string name="clipboard_action_move_down">Move down</string>
+    <string name="clipboard_detail_image_text">Text in image</string>
+    <string name="clipboard_ocr">Search text in images</string>
+    <string name="clipboard_ocr_summary">Recognizes text and QR codes in copied images on the device, so they can be found by search</string>
+    <string name="clipboard_export_import">Export / import clipboard text</string>
+    <string name="clipboard_export_import_message">Export saves text entries (with titles and pins) to a JSON file, images are not included. Import adds entries that are not yet in the history.</string>
+    <string name="clipboard_export">Export</string>
+    <string name="clipboard_import">Import</string>
+    <string name="clipboard_export_done">Exported %1$d entries</string>
+    <string name="clipboard_import_done">Imported %1$d entries</string>
+    <string name="clipboard_export_import_error">Could not read or write the file</string>
     <string name="clipboard_ignored_apps">Ignored apps</string>
     <string name="clipboard_ignored_apps_summary">Don\'t store clips copied while typing in these apps. Package names, separated by comma, e.g. com.example.bank</string>
 </resources>

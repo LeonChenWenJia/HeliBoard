@@ -14,6 +14,7 @@ import helium314.keyboard.keyboard.KeyboardSwitcher
 import helium314.keyboard.latin.AudioAndHapticFeedbackManager
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.database.ClipboardDao
+import helium314.keyboard.settings.preferences.ClipboardExportImportPreference
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
 import helium314.keyboard.latin.utils.Log
@@ -93,6 +94,9 @@ fun PreferencesScreen(
         if (clipboardHistoryEnabled) Settings.PREF_CLIPBOARD_USE_FILES else null,
         if (clipboardHistoryEnabled && prefs.getBoolean(Settings.PREF_CLIPBOARD_USE_FILES, Defaults.PREF_CLIPBOARD_USE_FILES))
             Settings.PREF_CLIPBOARD_FILES_SIZE_LIMIT else null,
+        if (clipboardHistoryEnabled && prefs.getBoolean(Settings.PREF_CLIPBOARD_USE_FILES, Defaults.PREF_CLIPBOARD_USE_FILES))
+            Settings.PREF_CLIPBOARD_OCR else null,
+        if (clipboardHistoryEnabled) Settings.PREF_CLIPBOARD_EXPORT_IMPORT else null,
     )
     SearchSettingsScreen(
         onClickBack = onClickBack,
@@ -256,6 +260,12 @@ fun createPreferencesSettings(context: Context) = listOf(
             },
             range = 1f..1001f,
         ) { ClipboardDao.getInstance(ctx)?.cleanupFiles(ctx.prefs()) }
+    },
+    Setting(context, Settings.PREF_CLIPBOARD_OCR, R.string.clipboard_ocr, R.string.clipboard_ocr_summary) {
+        SwitchPreference(it, Defaults.PREF_CLIPBOARD_OCR)
+    },
+    Setting(context, Settings.PREF_CLIPBOARD_EXPORT_IMPORT, R.string.clipboard_export_import) {
+        ClipboardExportImportPreference(it)
     },
     Setting(context, Settings.PREF_VIBRATION_DURATION_SETTINGS, R.string.prefs_keypress_vibration_duration_settings) { setting ->
         SliderPreference(
