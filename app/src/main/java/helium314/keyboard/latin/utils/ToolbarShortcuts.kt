@@ -110,6 +110,21 @@ fun addBitwardenToolbarShortcut(context: Context) {
     addShortcutToolbarEntries(prefs, id)
 }
 
+/** Adds a user shortcut that launches any installed app, using the app's own icon. Returns false if the app has no launch intent. */
+fun addAppToolbarShortcut(context: Context, packageName: String, label: String): Boolean {
+    val intent = context.packageManager.getLaunchIntentForPackage(packageName) ?: return false
+    val id = System.currentTimeMillis().toString()
+    runCatching {
+        val file = iconFile(context, id)
+        file.parentFile?.mkdirs()
+        file.outputStream().use { context.packageManager.getApplicationIcon(packageName).toBitmap().compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+    val prefs = context.prefs()
+    writeToolbarShortcuts(prefs, readUserShortcuts(prefs) + ToolbarShortcut(id, label, intent.toUri(Intent.URI_INTENT_SCHEME)))
+    addShortcutToolbarEntries(prefs, id)
+    return true
+}
+
 fun removeToolbarShortcut(context: Context, id: String) {
     if (isBuiltinShortcut(id)) return
     val prefs = context.prefs()
