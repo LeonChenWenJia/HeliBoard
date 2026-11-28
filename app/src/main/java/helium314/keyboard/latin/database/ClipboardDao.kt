@@ -11,6 +11,7 @@ import android.webkit.MimeTypeMap
 import androidx.core.content.FileProvider
 import androidx.core.database.getStringOrNull
 import helium314.keyboard.latin.ClipboardHistoryEntry
+import helium314.keyboard.latin.ClipboardOcr
 import helium314.keyboard.latin.common.FileUtils
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
@@ -40,7 +41,7 @@ class ClipboardDao private constructor(private val db: Database) {
     private val cache = mutableListOf<ClipboardHistoryEntry>().apply {
         db.readableDatabase.query(
             TABLE,
-            arrayOf(COLUMN_ID, COLUMN_TIMESTAMP, COLUMN_PINNED, COLUMN_TEXT, COLUMN_FILE, COLUMN_MIME_TYPE, COLUMN_TITLE),
+            arrayOf(COLUMN_ID, COLUMN_TIMESTAMP, COLUMN_PINNED, COLUMN_TEXT, COLUMN_FILE, COLUMN_MIME_TYPE, COLUMN_TITLE, COLUMN_OCR_TEXT),
             null,
             null,
             null,
@@ -56,6 +57,7 @@ class ClipboardDao private constructor(private val db: Database) {
                     it.getStringOrNull(4),
                     it.getStringOrNull(5)?.split('§')?.filter { it.isNotEmpty() },
                     it.getStringOrNull(6),
+                    it.getStringOrNull(7),
                 ))
             }
         }
@@ -120,8 +122,9 @@ class ClipboardDao private constructor(private val db: Database) {
     }
 
     /** only public for restoring backups */
-    fun insertNewEntry(timestamp: Long, pinned: Boolean, text: String?, filename: String?, mimeTypes: List<String>?, context: Context?, title: String? = null) {
-        val cv = ContentValues(6)
+    fun insertNewEntry(timestamp: Long, pinned: Boolean, text: String?, filename: String?, mimeTypes: List<String>?, context: Context?, title: String? = null, ocrText: String? = null) {
+        val cv = ContentValues(7)
+        cv.put(COLUMN_OCR_TEXT, ocrText)
         cv.put(COLUMN_TITLE, title)
         cv.put(COLUMN_TIMESTAMP, timestamp)
         cv.put(COLUMN_PINNED, pinned)
@@ -131,12 +134,52 @@ class ClipboardDao private constructor(private val db: Database) {
         cv.put(COLUMN_MIME_TYPE, mimeTypes?.joinToString("§"))
         val rowId = db.writableDatabase.insert(TABLE, null, cv)
 
-        val entry = ClipboardHistoryEntry(rowId, timestamp, pinned, text, filename, mimeTypes, title)
+        val entry = ClipboardHistoryEntry(rowId, timestamp, pinned, text, filename, mimeTypes, title, ocrText)
         if (filename != null && context != null)
             deleteIfSizeExceeded(context.prefs())
         cache.add(entry)
         cache.sort()
         listener?.onClipInserted(cache.indexOf(entry))
+        // find text in new images, only when we have a context (not when restoring or importing)
+        if (filename != null && ocrText == null && context != null
+            && context.prefs().getBoolean(Settings.PREF_CLIPBOARD_OCR, Defaults.PREF_CLIPBOARD_OCR)
+            && mimeTypes?.firstOrNull()?.startsWith("image/") == true)
+            ClipboardOcr.recognize(File(clipFilesDir, filename)) { setOcrText(rowId, it) }
+    }
+
+    private fun setOcrText(id: Long, text: String) = synchronized(this) {
+        val entry = cache.firstOrNull { it.id == id } ?: return@synchronized // deleted in the meantime
+        entry.ocrText = text // empty string means "nothing found"
+        val cv = ContentValues(1)
+        cv.put(COLUMN_OCR_TEXT, text)
+        db.writableDatabase.update(TABLE, cv, "$COLUMN_ID = $id", null)
+    }
+
+    /**
+     * Moves a pinned entry one step up or down within the pinned entries by swapping timestamps with its neighbor.
+     * Returns false if there is no such neighbor.
+     */
+    fun movePinned(id: Long, up: Boolean): Boolean = synchronized(this) {
+        val neighbor = pinnedNeighbor(id, up) ?: return@synchronized false
+        val entry = cache.first { it.id == id }
+        val t = entry.timeStamp
+        entry.timeStamp = neighbor.timeStamp
+        neighbor.timeStamp = t
+        cache.sort()
+        for (e in listOf(entry, neighbor)) {
+            val cv = ContentValues(1)
+            cv.put(COLUMN_TIMESTAMP, e.timeStamp)
+            db.writableDatabase.update(TABLE, cv, "$COLUMN_ID = ${e.id}", null)
+        }
+        listener?.onClipsChanged()
+        true
+    }
+
+    fun pinnedNeighbor(id: Long, up: Boolean): ClipboardHistoryEntry? {
+        val pinned = cache.filter { it.isPinned } // in display order
+        val i = pinned.indexOfFirst { it.id == id }
+        if (i < 0) return null
+        return pinned.getOrNull(if (up) i - 1 else i + 1)
     }
 
     private fun updateTimestampAt(index: Int, timestamp: Long) {
@@ -331,6 +374,7 @@ class ClipboardDao private constructor(private val db: Database) {
         private const val COLUMN_FILE = "FILE" // path relative to files dir
         private const val COLUMN_MIME_TYPE = "MIME_TYPE" // for files, actually a list of mime types according to clipboard description
         private const val COLUMN_TITLE = "TITLE" // optional user-defined name
+        private const val COLUMN_OCR_TEXT = "OCR_TEXT" // text recognized in images, empty string if none found
         const val CREATE_TABLE = """
             CREATE TABLE $TABLE (
                 $COLUMN_ID INTEGER PRIMARY KEY,
@@ -342,6 +386,7 @@ class ClipboardDao private constructor(private val db: Database) {
 
         const val ADD_FILE_COLUMN = "ALTER TABLE $TABLE ADD COLUMN $COLUMN_FILE TEXT"
         const val ADD_TITLE_COLUMN = "ALTER TABLE $TABLE ADD COLUMN $COLUMN_TITLE TEXT"
+        const val ADD_OCR_TEXT_COLUMN = "ALTER TABLE $TABLE ADD COLUMN $COLUMN_OCR_TEXT TEXT"
         const val ADD_MIME_TYPE_COLUMN = "ALTER TABLE $TABLE ADD COLUMN $COLUMN_MIME_TYPE TEXT"
 
         private var instance: ClipboardDao? = null

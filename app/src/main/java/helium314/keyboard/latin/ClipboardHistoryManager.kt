@@ -179,6 +179,10 @@ class ClipboardHistoryManager(
     /** removes without notifying the listener, for removals initiated by the RecyclerView */
     fun removeEntryById(id: Long) { clipboardDao?.deleteClipSilently(id) }
 
+    fun movePinned(id: Long, up: Boolean) { clipboardDao?.movePinned(id, up) }
+
+    fun canMovePinned(id: Long, up: Boolean) = clipboardDao?.pinnedNeighbor(id, up) != null
+
     fun renameEntry(id: Long, title: String?) { clipboardDao?.rename(id, title) }
 
     fun updateEntryText(id: Long, text: String) { clipboardDao?.updateText(id, text) }

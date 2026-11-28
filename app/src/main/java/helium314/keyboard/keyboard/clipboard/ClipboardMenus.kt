@@ -64,6 +64,12 @@ object ClipboardMenus {
             menu.menu.add(0, 2, order++, R.string.clipboard_action_paste_url) else null
         val rename = menu.menu.add(0, 5, order++, R.string.clipboard_action_rename)
         val edit = if (text != null) menu.menu.add(0, 6, order++, R.string.clipboard_action_edit) else null
+        val ocr = entry.ocrText?.takeIf { it.isNotEmpty() && entry.filename != null }
+            ?.let { menu.menu.add(0, 9, order++, R.string.clipboard_action_paste_image_text) }
+        val moveUp = if (entry.isPinned && manager.canMovePinned(entry.id, true))
+            menu.menu.add(0, 10, order++, R.string.clipboard_action_move_up) else null
+        val moveDown = if (entry.isPinned && manager.canMovePinned(entry.id, false))
+            menu.menu.add(0, 11, order++, R.string.clipboard_action_move_down) else null
         val details = menu.menu.add(0, 7, order++, R.string.clipboard_action_details)
         val sequence = menu.menu.add(0, 8, order++, R.string.clipboard_action_paste_sequentially)
         val share = menu.menu.add(0, 3, order++, R.string.clipboard_action_share)
@@ -75,6 +81,9 @@ object ClipboardMenus {
                 urlItem -> pasteText(url!!)
                 rename -> ClipboardInputActivity.launch(context, ClipboardInputActivity.MODE_RENAME, entry.id)
                 edit -> ClipboardInputActivity.launch(context, ClipboardInputActivity.MODE_EDIT, entry.id)
+                ocr -> pasteText(entry.ocrText!!)
+                moveUp -> manager.movePinned(entry.id, true)
+                moveDown -> manager.movePinned(entry.id, false)
                 details -> showDetails()
                 sequence -> pasteSequentially()
                 share -> share(context, entry)
@@ -156,6 +165,11 @@ object ClipboardMenus {
             content.addView(ScrollView(context).apply {
                 addView(line(it.take(5000)).apply { textSize = 15f; setTextIsSelectable(false) })
             }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+        entry.ocrText?.takeIf { it.isNotEmpty() }?.let {
+            content.addView(line(context.getString(R.string.clipboard_detail_image_text)).apply { setTypeface(typeface, android.graphics.Typeface.BOLD) })
+            content.addView(ScrollView(context).apply { addView(line(it.take(1000))) },
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (120 * dp).toInt()))
         }
         content.addView(line(context.getString(R.string.clipboard_detail_type, entry.type.name.lowercase())))
         content.addView(line(context.getString(R.string.clipboard_detail_copied,

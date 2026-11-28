@@ -27,6 +27,8 @@ class ClipboardHistoryEntry(
     val mimeTypes: List<String>?,
     /** optional user-defined name, searchable and shown instead of the content */
     var title: String? = null,
+    /** text found in an image (OCR and QR codes), searchable */
+    var ocrText: String? = null,
 ) : Comparable<ClipboardHistoryEntry> {
     /** computed from the content when needed, so no schema change / backfill is necessary */
     val type: ClipType get() = ClipType.of(this)
@@ -34,6 +36,7 @@ class ClipboardHistoryEntry(
     /** true if all [tokens] (lowercase) are contained in the title or the text */
     fun matches(tokens: List<String>): Boolean = tokens.all {
         title?.lowercase()?.contains(it) == true || text?.lowercase()?.contains(it) == true
+            || ocrText?.lowercase()?.contains(it) == true
     }
 
     // for display order
