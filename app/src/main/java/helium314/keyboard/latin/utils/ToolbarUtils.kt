@@ -217,8 +217,11 @@ fun syncShortcutToolbarEntries(prefs: SharedPreferences) {
         val old = prefs.getString(pref, default)!!.split(Separators.ENTRY)
         val list = old.filter { !it.startsWith(SHORTCUT_PREFIX) || it.substringBefore(Separators.KV).removePrefix(SHORTCUT_PREFIX) in ids }.toMutableList()
         ids.forEach { id ->
-            if (list.none { it.startsWith(SHORTCUT_PREFIX + id + Separators.KV) })
-                list.add(SHORTCUT_PREFIX + id + Separators.KV + enabled)
+            if (list.none { it.startsWith(SHORTCUT_PREFIX + id + Separators.KV) }) {
+                val entry = SHORTCUT_PREFIX + id + Separators.KV + enabled
+                // built-in keys go first in the main toolbar so they are visible without scrolling
+                if (isBuiltinShortcut(id) && pref == Settings.PREF_TOOLBAR_KEYS) list.add(0, entry) else list.add(entry)
+            }
         }
         if (list != old) prefs.edit { putString(pref, list.joinToString(Separators.ENTRY)) }
     }

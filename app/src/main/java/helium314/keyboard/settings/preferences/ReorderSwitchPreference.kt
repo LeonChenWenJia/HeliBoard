@@ -11,7 +11,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.dp
 import helium314.keyboard.latin.settings.Settings
+import androidx.compose.ui.res.painterResource
 import helium314.keyboard.latin.utils.SHORTCUT_PREFIX
+import helium314.keyboard.latin.utils.builtinShortcutIcon
+import helium314.keyboard.latin.utils.isBuiltinShortcut
 import helium314.keyboard.latin.utils.readToolbarShortcuts
 import helium314.keyboard.latin.utils.removeToolbarShortcut
 import helium314.keyboard.latin.utils.shortcutIconFile
@@ -73,10 +76,14 @@ fun ReorderSwitchPreference(setting: Setting, default: String) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     val shortcut = shortcuts[item.name]
                     if (shortcut != null) {
-                        val bitmap = remember(shortcut.id) { BitmapFactory.decodeFile(shortcutIconFile(ctx, shortcut.id).path) }
+                        val builtin = isBuiltinShortcut(shortcut.id)
+                        val bitmap = remember(shortcut.id) {
+                            if (builtin) builtinShortcutIcon(ctx, shortcut) else BitmapFactory.decodeFile(shortcutIconFile(ctx, shortcut.id).path)
+                        }
                         if (bitmap != null) Image(bitmap.asImageBitmap(), null, Modifier.size(24.dp))
+                        else if (builtin) Image(painterResource(R.drawable.ic_link), null, Modifier.size(24.dp)) // app not installed
                         Text(shortcut.label, Modifier.weight(1f).padding(start = 8.dp))
-                        TextButton(onClick = { removeToolbarShortcut(ctx, shortcut.id); showDialog = false; KeyboardSwitcher.getInstance().setThemeNeedsReload() }) {
+                        if (!builtin) TextButton(onClick = { removeToolbarShortcut(ctx, shortcut.id); showDialog = false; KeyboardSwitcher.getInstance().setThemeNeedsReload() }) {
                             Text(stringResource(R.string.delete))
                         }
                     } else {

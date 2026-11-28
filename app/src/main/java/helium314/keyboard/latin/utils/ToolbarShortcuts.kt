@@ -40,7 +40,16 @@ private fun builtinPackage(shortcut: ToolbarShortcut) = when (shortcut.id) {
 
 private const val PREF_TOOLBAR_SHORTCUTS = "toolbar_shortcuts"
 
-fun readToolbarShortcuts(prefs: SharedPreferences): List<ToolbarShortcut> = runCatching {
+/** The built-in app shortcuts followed by the user's own ones. */
+fun readToolbarShortcuts(prefs: SharedPreferences): List<ToolbarShortcut> = builtinShortcuts + readUserShortcuts(prefs)
+
+fun isBuiltinShortcut(id: String) = builtinShortcuts.any { it.id == id }
+
+/** App icon of a built-in shortcut, null if the app is not installed or the shortcut is not built-in. */
+fun builtinShortcutIcon(context: Context, shortcut: ToolbarShortcut): Bitmap? =
+    builtinPackage(shortcut)?.let { runCatching { context.packageManager.getApplicationIcon(it).toBitmap() }.getOrNull() }
+
+private fun readUserShortcuts(prefs: SharedPreferences): List<ToolbarShortcut> = runCatching {
     val array = JSONArray(prefs.getString(PREF_TOOLBAR_SHORTCUTS, "[]"))
     (0 until array.length()).map {
         val o = array.getJSONObject(it)
@@ -77,7 +86,7 @@ fun addToolbarShortcutFromResult(context: Context, data: Intent?): Boolean {
         file.outputStream().use { out -> it.compress(Bitmap.CompressFormat.PNG, 100, out) }
     }
     val prefs = context.prefs()
-    writeToolbarShortcuts(prefs, readToolbarShortcuts(prefs) + ToolbarShortcut(id, label, intent.toUri(Intent.URI_INTENT_SCHEME)))
+    writeToolbarShortcuts(prefs, readUserShortcuts(prefs) + ToolbarShortcut(id, label, intent.toUri(Intent.URI_INTENT_SCHEME)))
     addShortcutToolbarEntries(prefs, id)
     return true
 }
@@ -97,13 +106,14 @@ fun addBitwardenToolbarShortcut(context: Context) {
     file.parentFile?.mkdirs()
     file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     val prefs = context.prefs()
-    writeToolbarShortcuts(prefs, readToolbarShortcuts(prefs) + ToolbarShortcut(id, "Bitwarden", "send:1", flickUp = "send:3", flickDown = "send:2"))
+    writeToolbarShortcuts(prefs, readUserShortcuts(prefs) + ToolbarShortcut(id, "Bitwarden", "send:1", flickUp = "send:3", flickDown = "send:2"))
     addShortcutToolbarEntries(prefs, id)
 }
 
 fun removeToolbarShortcut(context: Context, id: String) {
+    if (isBuiltinShortcut(id)) return
     val prefs = context.prefs()
-    writeToolbarShortcuts(prefs, readToolbarShortcuts(prefs).filterNot { it.id == id })
+    writeToolbarShortcuts(prefs, readUserShortcuts(prefs).filterNot { it.id == id })
     syncShortcutToolbarEntries(prefs) // drops the entries of the removed shortcut
     iconFile(context, id).delete()
 }
