@@ -1382,4 +1382,26 @@ New dictionary:
     <string name="gesture_data_swipe_o_scope">Tool for visualizing gesture data: &lt;a href=%s&gt;Swipe-O-Scope&lt;/a&gt;</string>
 
     <!-- new strings should go above the section for gesture data gathering -->
+    <!-- clipboard history: filters, details, rename, edit, sequential paste, ignored apps -->
+    <string name="clipboard_filter_all">All</string>
+    <string name="clipboard_filter_text">Text</string>
+    <string name="clipboard_filter_url">Links</string>
+    <string name="clipboard_filter_email">Email</string>
+    <string name="clipboard_filter_color">Colors</string>
+    <string name="clipboard_filter_image">Images</string>
+    <string name="clipboard_filter_file">Files</string>
+    <string name="clipboard_search">Search</string>
+    <string name="clipboard_action_rename">Rename</string>
+    <string name="clipboard_action_edit">Edit text</string>
+    <string name="clipboard_action_details">Details</string>
+    <string name="clipboard_action_paste_sequentially">Paste sequentially from here</string>
+    <string name="clipboard_sequence_next">Next (%1$d)</string>
+    <string name="clipboard_detail_type">Type: %1$s</string>
+    <string name="clipboard_detail_copied">Copied: %1$s</string>
+    <string name="clipboard_detail_size">Size: %1$s</string>
+    <string name="clipboard_detail_counts">%1$d characters, %2$d words</string>
+    <string name="clipboard_detail_mime">Mime type: %1$s</string>
+    <string name="clipboard_detail_title">Title: %1$s</string>
+    <string name="clipboard_ignored_apps">Ignored apps</string>
+    <string name="clipboard_ignored_apps_summary">Don\'t store clips copied while typing in these apps. Package names, separated by comma, e.g. com.example.bank</string>
 </resources>

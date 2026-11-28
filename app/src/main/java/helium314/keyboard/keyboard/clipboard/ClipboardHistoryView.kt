@@ -24,6 +24,8 @@ import helium314.keyboard.keyboard.PointerTracker
 import helium314.keyboard.keyboard.internal.KeyDrawParams
 import helium314.keyboard.keyboard.internal.KeyVisualAttributes
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
+import helium314.keyboard.latin.ClipType
+import helium314.keyboard.latin.ClipboardHistoryEntry
 import helium314.keyboard.latin.ClipboardHistoryManager
 import helium314.keyboard.latin.R
 import helium314.keyboard.latin.common.ColorType
@@ -60,6 +62,12 @@ class ClipboardHistoryView @JvmOverloads constructor(
     private lateinit var placeholderView: TextView
     private val toolbarKeys = mutableListOf<ImageButton>()
     private lateinit var clipboardAdapter: ClipboardAdapter
+    private lateinit var filterRow: LinearLayout
+    private var textColor = 0
+
+    // paste sequentially: entries still to paste, in the order they were copied
+    private var sequence = ArrayDeque<Long>()
+    private var sequenceDeadline = 0L
 
     lateinit var keyboardActionListener: KeyboardActionListener
     private lateinit var clipboardHistoryManager: ClipboardHistoryManager
@@ -93,6 +101,7 @@ class ClipboardHistoryView @JvmOverloads constructor(
             itemBackgroundId = keyBackgroundId
             pinnedIconResId = pinIconId
         }
+        filterRow = findViewById(R.id.clipboard_filter_row)
         placeholderView = findViewById(R.id.clipboard_empty_view)
         clipboardRecyclerView = findViewById<ClipboardHistoryRecyclerView>(R.id.clipboard_list).apply {
             val colCount = resources.getInteger(R.integer.config_clipboard_keyboard_col_count)
@@ -190,6 +199,20 @@ class ClipboardHistoryView @JvmOverloads constructor(
             setPadding(leftPadding, paddingTop, rightPadding, paddingBottom)
         }
 
+        textColor = params.mTextColor
+        // keep the filter when coming back from the search activity, otherwise start unfiltered
+        val keep = ClipboardInputActivity.returned
+        ClipboardInputActivity.returned = false
+        val query = ClipboardInputActivity.pendingQuery ?: if (keep) clipboardAdapter.query else ""
+        ClipboardInputActivity.pendingQuery = null
+        clipboardAdapter.setFilter(if (keep) clipboardAdapter.typeFilter else null, query)
+        ClipboardInputActivity.currentQuery = query
+        updateFilterRow()
+        ClipboardInputActivity.pendingPasteId?.let {
+            ClipboardInputActivity.pendingPasteId = null
+            post { pasteEntry(it) }
+        }
+
         // absurd workaround so Android sets the correct color from stateList (depending on "activated")
         toolbarKeys.forEach { it.isEnabled = false; it.isEnabled = true }
     }
@@ -231,11 +254,85 @@ class ClipboardHistoryView @JvmOverloads constructor(
         keyboardActionListener.onPressKey(KeyCode.NOT_SPECIFIED, 0, 1, HapticEvent.KEY_PRESS)
     }
 
-    override fun onKeyUp(clipId: Long) {
-        val clipContent = clipboardHistoryManager.getHistoryEntryContent(clipId)
-        if (clipContent?.filename != null) keyboardActionListener.onContent(clipContent.getContentInfo(context))
-        else keyboardActionListener.onTextInput(clipContent?.text)
+    override fun onKeyUp(clipId: Long) = pasteEntry(clipId)
+
+    private fun pasteEntry(clipId: Long) {
+        val clipContent = clipboardHistoryManager.getHistoryEntryContent(clipId) ?: return
+        if (clipContent.filename != null) keyboardActionListener.onContent(clipContent.getContentInfo(context))
+        else keyboardActionListener.onTextInput(clipContent.text)
         afterPaste(clipId)
+    }
+
+    private fun startSequence(entry: ClipboardHistoryEntry) {
+        val all = clipboardHistoryManager.getAllEntries()
+        // oldest first, beginning with the selected entry
+        sequence = ArrayDeque(all.filter { it.timeStamp >= entry.timeStamp }.sortedBy { it.timeStamp }.map { it.id })
+        pasteNextInSequence()
+    }
+
+    private fun pasteNextInSequence() {
+        if (System.currentTimeMillis() > sequenceDeadline && sequenceDeadline != 0L) sequence.clear() // timed out
+        val id = sequence.removeFirstOrNull()
+        sequenceDeadline = if (sequence.isEmpty()) 0L else System.currentTimeMillis() + SEQUENCE_TIMEOUT
+        if (id != null) pasteEntry(id)
+        updateFilterRow()
+    }
+
+    private fun updateFilterRow() {
+        if (!::filterRow.isInitialized) return
+        filterRow.removeAllViews()
+        val dp = resources.displayMetrics.density
+        val colors = Settings.getValues().mColors
+        fun chip(label: String, selected: Boolean, onClick: () -> Unit) {
+            val chip = TextView(context).apply {
+                text = label
+                textSize = 13f
+                setTextColor(textColor)
+                gravity = android.view.Gravity.CENTER
+                setPadding((12 * dp).toInt(), 0, (12 * dp).toInt(), 0)
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    cornerRadius = 14 * dp
+                    setColor(colors.get(ColorType.KEY_BACKGROUND))
+                    if (selected) setStroke((2 * dp).toInt(), textColor)
+                }
+                setOnClickListener { onClick() }
+            }
+            filterRow.addView(chip, LayoutParams(LayoutParams.WRAP_CONTENT, (28 * dp).toInt()).apply {
+                topMargin = (3 * dp).toInt(); bottomMargin = (3 * dp).toInt(); marginStart = (4 * dp).toInt()
+            })
+        }
+        val query = clipboardAdapter.query
+        chip(if (query.isEmpty()) context.getString(R.string.clipboard_search) else "\"$query\" ✕", query.isNotEmpty()) {
+            if (query.isEmpty()) ClipboardInputActivity.launch(context, ClipboardInputActivity.MODE_SEARCH)
+            else applyFilter(clipboardAdapter.typeFilter, "")
+        }
+        if (sequence.isNotEmpty() && System.currentTimeMillis() < sequenceDeadline)
+            chip(context.getString(R.string.clipboard_sequence_next, sequence.size), true) { pasteNextInSequence() }
+        val counts = clipboardHistoryManager.getAllEntries().groupingBy { it.type }.eachCount()
+        val types = ClipType.entries.filter { counts[it] != null }
+        if (types.size > 1) {
+            chip(context.getString(R.string.clipboard_filter_all), clipboardAdapter.typeFilter == null) { applyFilter(null, clipboardAdapter.query) }
+            types.forEach { type ->
+                chip(context.getString(typeLabel(type)), clipboardAdapter.typeFilter == type) {
+                    applyFilter(if (clipboardAdapter.typeFilter == type) null else type, clipboardAdapter.query)
+                }
+            }
+        }
+    }
+
+    private fun typeLabel(type: ClipType) = when (type) {
+        ClipType.TEXT -> R.string.clipboard_filter_text
+        ClipType.URL -> R.string.clipboard_filter_url
+        ClipType.EMAIL -> R.string.clipboard_filter_email
+        ClipType.COLOR -> R.string.clipboard_filter_color
+        ClipType.IMAGE -> R.string.clipboard_filter_image
+        ClipType.FILE -> R.string.clipboard_filter_file
+    }
+
+    private fun applyFilter(type: ClipType?, query: String) {
+        clipboardAdapter.setFilter(type, query)
+        ClipboardInputActivity.currentQuery = query
+        updateFilterRow()
     }
 
     private fun afterPaste(clipId: Long) {
@@ -248,27 +345,34 @@ class ClipboardHistoryView @JvmOverloads constructor(
 
     override fun onKeyLongPress(clipId: Long, view: View): Boolean {
         val entry = clipboardHistoryManager.getHistoryEntryContent(clipId) ?: return false
-        ClipboardMenus.showEntryMenu(context, view, entry, clipboardHistoryManager) {
+        ClipboardMenus.showEntryMenu(context, view, entry, clipboardHistoryManager, pasteText = {
             keyboardActionListener.onTextInput(it)
             afterPaste(clipId)
-        }
+        }, showDetails = { ClipboardMenus.showDetails(context, view, entry) }, pasteSequentially = { startSequence(entry) })
         return true
     }
 
+    // positions given by the dao are positions in the complete list, so with an active filter we need to rebuild the list
     override fun onClipsChanged() {
-        clipboardAdapter.notifyDataSetChanged()
+        if (clipboardAdapter.isFiltering) clipboardAdapter.refreshFilter() else clipboardAdapter.notifyDataSetChanged()
+        updateFilterRow()
     }
 
     override fun onClipInserted(position: Int) {
+        if (clipboardAdapter.isFiltering) { onClipsChanged(); return }
         clipboardAdapter.notifyItemInserted(position)
         clipboardRecyclerView.smoothScrollToPosition(position)
+        updateFilterRow()
     }
 
     override fun onClipsRemoved(position: Int, count: Int) {
+        if (clipboardAdapter.isFiltering) { onClipsChanged(); return }
         clipboardAdapter.notifyItemRangeRemoved(position, count)
+        updateFilterRow()
     }
 
     override fun onClipMoved(oldPosition: Int, newPosition: Int) {
+        if (clipboardAdapter.isFiltering) { onClipsChanged(); return }
         clipboardAdapter.notifyItemMoved(oldPosition, newPosition)
         clipboardAdapter.notifyItemChanged(newPosition)
         if (newPosition < oldPosition) clipboardRecyclerView.smoothScrollToPosition(newPosition)
@@ -282,7 +386,11 @@ class ClipboardHistoryView @JvmOverloads constructor(
             // Ensure settings are reloaded first
             Settings.getInstance().onSharedPreferenceChanged(prefs, key)
             clipboardHistoryManager.sortHistoryEntries()
-            clipboardAdapter.notifyDataSetChanged()
+            onClipsChanged()
         }
+    }
+
+    companion object {
+        private const val SEQUENCE_TIMEOUT = 2 * 60 * 1000L
     }
 }

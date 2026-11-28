@@ -170,6 +170,7 @@ object Defaults {
     const val PREF_CLIPBOARD_USE_FILES = true
     const val PREF_CLIPBOARD_FILES_SIZE_LIMIT = 20 // megabytes
     const val PREF_CLIPBOARD_STORE_SENSITIVE = false
+    const val PREF_CLIPBOARD_IGNORED_APPS = ""
     const val PREF_CLIPBOARD_MAX_ITEMS = 1001 // 1001 = no limit
     const val PREF_CLIPBOARD_MOVE_TO_TOP_ON_PASTE = false
     const val PREF_ADD_TO_PERSONAL_DICTIONARY = false

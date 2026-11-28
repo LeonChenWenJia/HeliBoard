@@ -79,6 +79,14 @@ class ClipboardHistoryManager(
         return ClipboardSensitivity.looksSensitive(text)
     }
 
+    /** true if the focused editor belongs to an app the user listed in the "ignored apps" setting */
+    private fun isFromIgnoredApp(): Boolean {
+        if (!latinIME.isInputViewShown) return false // we only know the app that has focus while the keyboard is shown
+        val packageName = latinIME.currentInputEditorInfo?.packageName ?: return false
+        val ignored = latinIME.prefs().getString(Settings.PREF_CLIPBOARD_IGNORED_APPS, Defaults.PREF_CLIPBOARD_IGNORED_APPS) ?: return false
+        return ignored.split(',', ' ', '\n').any { it.isNotBlank() && it == packageName }
+    }
+
     private fun fetchPrimaryClip() {
         if (tempPrimaryClip) return // avoid updating history
         val clipData = clipboardManager.primaryClip ?: return
@@ -87,6 +95,7 @@ class ClipboardHistoryManager(
         val description = clipData.description ?: return
         val timeStamp = ClipboardManagerCompat.getClipTimestamp(clipData)
 
+        if (isFromIgnoredApp()) return
         if (!latinIME.mSettings.current.mClipboardStoreSensitive && isSensitiveClip(description, clipData)) return
 
         if (description.hasMimeType("text/*")) {
@@ -164,6 +173,15 @@ class ClipboardHistoryManager(
     fun deleteNewerThan(millis: Long) { clipboardDao?.deleteNewerThan(millis) }
 
     fun bumpEntry(id: Long) { clipboardDao?.bump(id) }
+
+    fun getAllEntries(): List<ClipboardHistoryEntry> = clipboardDao?.getAll() ?: emptyList()
+
+    /** removes without notifying the listener, for removals initiated by the RecyclerView */
+    fun removeEntryById(id: Long) { clipboardDao?.deleteClipSilently(id) }
+
+    fun renameEntry(id: Long, title: String?) { clipboardDao?.rename(id, title) }
+
+    fun updateEntryText(id: Long, text: String) { clipboardDao?.updateText(id, text) }
 
     fun canRemove(index: Int) = clipboardDao?.isPinned(index) == false
 

@@ -7,6 +7,7 @@ import android.content.ClipDescription
 import android.content.Context
 import android.graphics.BitmapFactory
 import android.os.Build
+import android.util.Patterns
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.core.content.FileProvider
@@ -21,10 +22,20 @@ class ClipboardHistoryEntry(
     val id: Long,
     var timeStamp: Long,
     var isPinned: Boolean,
-    val text: String?,
+    var text: String?,
     val filename: String?,
-    val mimeTypes: List<String>?
+    val mimeTypes: List<String>?,
+    /** optional user-defined name, searchable and shown instead of the content */
+    var title: String? = null,
 ) : Comparable<ClipboardHistoryEntry> {
+    /** computed from the content when needed, so no schema change / backfill is necessary */
+    val type: ClipType get() = ClipType.of(this)
+
+    /** true if all [tokens] (lowercase) are contained in the title or the text */
+    fun matches(tokens: List<String>): Boolean = tokens.all {
+        title?.lowercase()?.contains(it) == true || text?.lowercase()?.contains(it) == true
+    }
+
     // for display order
     override fun compareTo(other: ClipboardHistoryEntry): Int {
         val result = other.isPinned.compareTo(isPinned)
@@ -76,5 +87,25 @@ class ClipboardHistoryEntry(
         imageView.setImageResource(R.drawable.ic_dictionary)
         Settings.getValues().mColors.setColor(imageView, ColorType.EMOJI_CATEGORY)
         textView.text = textView.context.getString(R.string.item_type, mimeTypes.first()) + description
+    }
+}
+
+enum class ClipType {
+    TEXT, URL, EMAIL, COLOR, IMAGE, FILE;
+
+    companion object {
+        private val colorRegex = Regex("^(#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|(rgb|hsl)a?\\([^)]*\\))$")
+
+        fun of(entry: ClipboardHistoryEntry): ClipType {
+            if (entry.filename != null)
+                return if (entry.mimeTypes?.firstOrNull()?.startsWith("image/") == true) IMAGE else FILE
+            val text = entry.text?.trim()
+            if (text.isNullOrEmpty() || text.length > 2000) return TEXT
+            if (text.any { it.isWhitespace() }) return TEXT
+            if (Patterns.EMAIL_ADDRESS.matcher(text).matches()) return EMAIL
+            if (colorRegex.matches(text)) return COLOR
+            if (Patterns.WEB_URL.matcher(text).matches()) return URL
+            return TEXT
+        }
     }
 }
