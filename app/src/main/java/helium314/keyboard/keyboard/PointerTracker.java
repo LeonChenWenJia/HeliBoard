@@ -1513,14 +1513,6 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
             sIsShiftLongPressSuppressed = false;
             return;
         }
-        if (code == KeyCode.SYMBOL_ALPHA
-            && (!Settings.getValues().mLongPressSymbolsForNumpad
-                || mKeyboard.mId.getElement() != KeyboardElement.SYMBOLS
-            )
-        ) {
-            return;
-        }
-
         int delay = getLongPressTimeout(code);
         if (delay <= 0) return;
         sTimerProxy.startLongPressTimerOf(this, delay);
