@@ -1184,6 +1184,8 @@ public class Key implements Comparable<Key> {
             if (mCode == Constants.CODE_SPACE
                     || mCode == KeyCode.LANGUAGE_SWITCH
                     || mCode == KeyCode.SYMBOL_ALPHA
+                    || mCode == KeyCode.ALPHA // numpad / phone layouts: ABC and ?123 keys also open the IME switcher
+                    || mCode == KeyCode.SYMBOL
             )
                 actionFlags |= ACTION_FLAGS_ENABLE_LONG_PRESS;
             if (mCode <= Constants.CODE_SPACE && mCode != KeyCode.MULTIPLE_CODE_POINTS && mIconName == null)
