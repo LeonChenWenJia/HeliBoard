@@ -30,6 +30,7 @@ import helium314.keyboard.latin.database.ClipboardDao
 import helium314.keyboard.latin.databinding.ClipboardSuggestionBinding
 import helium314.keyboard.latin.settings.Defaults
 import helium314.keyboard.latin.settings.Settings
+import helium314.keyboard.latin.utils.ClipboardSensitivity
 import helium314.keyboard.latin.utils.InputTypeUtils
 import helium314.keyboard.latin.utils.Log
 import helium314.keyboard.latin.utils.ToolbarKey
@@ -68,8 +69,16 @@ class ClipboardHistoryManager(
     }
 
     // todo for later
-    //  setting whether to store sensitive clip data?
     //  care about other clip items than first?
+    /** true if the clip is flagged as sensitive, the focused editor is a password field, or the text looks like a secret */
+    private fun isSensitiveClip(description: ClipDescription, clipData: ClipData): Boolean {
+        if (ClipboardManagerCompat.getClipSensitivity(description) == true) return true
+        if (latinIME.isInputViewShown && InputTypeUtils.isPasswordInputType(latinIME.currentInputEditorInfo?.inputType ?: 0)) return true
+        if (!description.hasMimeType("text/*")) return false
+        val text = clipData.getItemAt(0)?.coerceToText(latinIME)?.toString() ?: return false
+        return ClipboardSensitivity.looksSensitive(text)
+    }
+
     private fun fetchPrimaryClip() {
         if (tempPrimaryClip) return // avoid updating history
         val clipData = clipboardManager.primaryClip ?: return
@@ -77,6 +86,8 @@ class ClipboardHistoryManager(
         val clipItem = clipData.getItemAt(0) ?: return
         val description = clipData.description ?: return
         val timeStamp = ClipboardManagerCompat.getClipTimestamp(clipData)
+
+        if (!latinIME.mSettings.current.mClipboardStoreSensitive && isSensitiveClip(description, clipData)) return
 
         if (description.hasMimeType("text/*")) {
             val content = clipItem.coerceToText(latinIME)
@@ -147,6 +158,12 @@ class ClipboardHistoryManager(
         ClipboardManagerCompat.clearPrimaryClip(clipboardManager)
         removeClipboardSuggestion()
     }
+
+    fun deleteEntry(id: Long) { clipboardDao?.deleteClipById(id) }
+
+    fun deleteNewerThan(millis: Long) { clipboardDao?.deleteNewerThan(millis) }
+
+    fun bumpEntry(id: Long) { clipboardDao?.bump(id) }
 
     fun canRemove(index: Int) = clipboardDao?.isPinned(index) == false
 

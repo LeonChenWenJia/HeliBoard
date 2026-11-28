@@ -103,6 +103,7 @@ class ClipboardAdapter(
         }
 
         override fun onLongClick(view: View): Boolean {
+            if (keyEventListener.onKeyLongPress(view.tag as Long, view)) return true
             clipboardHistoryManager?.toggleClipPinned(view.tag as Long)
             return true
         }

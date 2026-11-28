@@ -218,6 +218,30 @@
     <string name="enable_clipboard_history_summary">If disabled, clipboard key will paste clipboard content if any</string>
     <!-- Preferences item for controlling clipboard history retention time -->
     <string name="clipboard_history_retention_time">History retention time</string>
+    <!-- Clipboard history: retention presets -->
+    <string name="clipboard_retention_hours">%d h</string>
+    <string name="clipboard_retention_days_1">1 day</string>
+    <string name="clipboard_retention_days_7">1 week</string>
+    <string name="clipboard_retention_days_30">1 month</string>
+    <string name="clipboard_retention_days_90">3 months</string>
+    <!-- Preferences item for limiting the number of clipboard history items -->
+    <string name="clipboard_history_max_items">Maximum number of items</string>
+    <string name="clipboard_move_to_top_on_paste">Move pasted item to top</string>
+    <string name="clipboard_store_sensitive">Store sensitive clips</string>
+    <string name="clipboard_store_sensitive_summary">Keep clips marked as sensitive (e.g. from password managers), copied while a password field is focused, or that look like secrets (private keys, tokens, card numbers). Off by default.</string>
+    <!-- Clipboard history entry menu -->
+    <string name="clipboard_action_pin">Pin</string>
+    <string name="clipboard_action_unpin">Unpin</string>
+    <string name="clipboard_action_paste_single_line">Paste as single line</string>
+    <string name="clipboard_action_paste_url">Paste link only</string>
+    <string name="clipboard_action_share">Share…</string>
+    <string name="clipboard_action_delete">Delete</string>
+    <!-- Clipboard clear menu -->
+    <string name="clipboard_clear_last_5_minutes">Delete last 5 minutes</string>
+    <string name="clipboard_clear_last_15_minutes">Delete last 15 minutes</string>
+    <string name="clipboard_clear_last_hour">Delete last hour</string>
+    <string name="clipboard_clear_last_day">Delete last 24 hours</string>
+    <string name="clipboard_clear_all">Delete all (keep pinned)</string>
     <!-- Preferences item for showing pinned clipboard items first -->
     <string name="clipboard_history_pinned_first">Show pinned items on top</string>
     <!-- Preferences item for extending the clipboard history to files (images or others) -->

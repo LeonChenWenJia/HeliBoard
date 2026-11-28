@@ -8,4 +8,7 @@ interface OnKeyEventListener {
 
     fun onKeyUp(clipId: Long)
 
+    /** returns true if handled */
+    fun onKeyLongPress(clipId: Long, view: android.view.View): Boolean = false
+
 }
