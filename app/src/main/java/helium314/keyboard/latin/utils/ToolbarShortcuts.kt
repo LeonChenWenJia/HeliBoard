@@ -36,9 +36,9 @@ private const val TASKLINER_PACKAGE = "com.taskliner.app"
 private const val FLOAT_PREFIX = "float:"
 /** Bitwarden opens floating; flick down opens Authy floating. */
 val bitwardenShortcut = ToolbarShortcut("builtin_bitwarden", "Bitwarden", FLOAT_PREFIX + BITWARDEN_PACKAGE, flickDown = FLOAT_PREFIX + AUTHY_PACKAGE)
-/** Opens Taskliner's quick capture sheet through its logseq://mobile/go/date-capture deep link. */
-val tasklinerShortcut = ToolbarShortcut("builtin_taskliner", "Taskliner capture",
-    "intent:logseq://mobile/go/date-capture#Intent;action=android.intent.action.VIEW;package=$TASKLINER_PACKAGE;end")
+/** Taskliner opens floating; flick down opens its quick capture sheet through the logseq://mobile/go/date-capture deep link. */
+val tasklinerShortcut = ToolbarShortcut("builtin_taskliner", "Taskliner", FLOAT_PREFIX + TASKLINER_PACKAGE,
+    flickDown = "intent:logseq://mobile/go/date-capture#Intent;action=android.intent.action.VIEW;package=$TASKLINER_PACKAGE;end")
 val builtinShortcuts = listOf(launchpadShortcut, bitwardenShortcut, tasklinerShortcut)
 
 private fun builtinPackage(shortcut: ToolbarShortcut) = when (shortcut.id) {
