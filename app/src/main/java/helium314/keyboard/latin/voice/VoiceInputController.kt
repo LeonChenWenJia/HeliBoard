@@ -176,6 +176,7 @@ class VoiceInputController(
         }
         val sendAtEnd = s.getBoolean(Settings.PREF_VOICE_SEND_AT_END, Defaults.PREF_VOICE_SEND_AT_END)
         val command = VoiceCommandMatcher.match(text, clearMode, sendAtEnd)
+        Log.i(TAG, "transcript final=$final words=${text.trim().split(Regex("\\s+")).size} command=${command::class.simpleName}")
         if (command is VoiceCommand.Text) {
             handler.removeCallbacks(stableRunnable)
             stablePartial = null
@@ -258,6 +259,7 @@ class VoiceInputController(
         conn.finishComposingText()
         val ei: EditorInfo? = ime.currentInputEditorInfo
         val actionId = InputTypeUtils.getImeOptionsActionIdFromEditorInfo(ei)
+        Log.i(TAG, "send: actionId=$actionId imeOptions=${ei?.imeOptions?.toString(16)} pkg=${ei?.packageName}")
         when {
             ei != null && actionId == InputTypeUtils.IME_ACTION_CUSTOM_LABEL -> conn.performEditorAction(ei.actionId)
             actionId != EditorInfo.IME_ACTION_NONE -> conn.performEditorAction(actionId)

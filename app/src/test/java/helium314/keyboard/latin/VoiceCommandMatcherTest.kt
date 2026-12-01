@@ -40,6 +40,14 @@ class VoiceCommandMatcherTest {
         assertEquals(VoiceCommand.Send, m("send", OFF))
     }
 
+    @Test fun sendVariants() {
+        for (t in listOf("SEND", "Send!", "  send  ", "send\n", "\"send\"")) assertEquals(VoiceCommand.Send, m(t), t)
+        assertEquals(VoiceCommand.Send, m("send", send = true))
+        assertEquals(VoiceCommand.Text("send it"), m("send it"))
+        assertEquals(VoiceCommand.Text("send send"), m("send send"))
+        assertEquals(VoiceCommand.Send, m("send", STRICT))
+    }
+
     @Test fun aggressiveSend() {
         assertEquals(VoiceCommand.Send, m("see you soon send", send = true))
         assertEquals(VoiceCommand.Text("send me the file"), m("send me the file", send = true))
