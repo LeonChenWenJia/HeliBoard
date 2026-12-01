@@ -60,6 +60,7 @@ import helium314.keyboard.latin.suggestions.SuggestedWordInfo;
 import helium314.keyboard.latin.suggestions.SuggestionStripView;
 import helium314.keyboard.latin.suggestions.SuggestionStripViewAccessor;
 import helium314.keyboard.latin.touchinputconsumer.GestureConsumer;
+import helium314.keyboard.latin.voice.VoiceInputController;
 import helium314.keyboard.latin.utils.ColorUtilKt;
 import helium314.keyboard.latin.utils.GestureDataGatheringKt;
 import helium314.keyboard.latin.utils.GestureDataGatheringSettings;
@@ -114,6 +115,8 @@ public class LatinIME extends InputMethodService implements
             DictionaryFacilitatorProvider.getDictionaryFacilitator(false);
     private final DictionaryFacilitator mOriginalDictionaryFacilitator = mDictionaryFacilitator;
     final InputLogic mInputLogic = new InputLogic(this, this, mDictionaryFacilitator);
+    private final VoiceInputController mVoiceController = new VoiceInputController(this, mInputLogic.mConnection,
+            () -> mInputLogic.commitTyped(Settings.getValues(), ""));
 
     // TODO: Move these {@link View}s to {@link KeyboardSwitcher}.
     private SuggestionStripView mSuggestionStripView;
@@ -952,6 +955,7 @@ public class LatinIME extends InputMethodService implements
         // Remove pending messages related to update suggestions
         mHandler.cancelUpdateSuggestionStrip();
         // Should do the following in onFinishInputInternal but until JB MR2 it's not called :(
+        mVoiceController.stop();
         mInputLogic.finishInput();
         mKeyboardActionListener.resetMetaState();
     }
@@ -1255,7 +1259,7 @@ public class LatinIME extends InputMethodService implements
     // completely replace #onCodeInput.
     public void onEvent(@NonNull final Event event) {
         if (KeyCode.VOICE_INPUT == event.getKeyCode()) {
-            mRichImm.switchToShortcutIme(this);
+            startVoiceInput();
         }
         InputTransaction completeInputTransaction =
                 mInputLogic.onCodeInput(mSettings.getCurrent(), event, mKeyboardSwitcher.getKeyboardCapsMode(), mHandler);
@@ -1265,7 +1269,7 @@ public class LatinIME extends InputMethodService implements
 
     // called by StuffReceiver when an outside app sends the voice input broadcast
     public void startVoiceInput() {
-        mRichImm.switchToShortcutIme(this);
+        if (!mVoiceController.toggle()) mRichImm.switchToShortcutIme(this);
     }
 
     public void onTextInput(@Nullable String rawText) {
