@@ -54,7 +54,8 @@ class RichInputMethodManager private constructor() {
 
     private var shortcuts = listOf<Shortcut>()
 
-    val isShortcutImeReady get() = shortcuts.isNotEmpty()
+    // voice input is possible with another IME or with the built-in voice input
+    val isShortcutImeReady get() = shortcuts.isNotEmpty() || helium314.keyboard.latin.voice.VoiceInputController.isBuiltInAvailable(context)
 
     fun getEnabledInputMethodSubtypes(imi: InputMethodInfo, allowsImplicitlySelectedSubtypes: Boolean) =
         inputMethodInfoCache.getEnabledInputMethodSubtypeList(imi, allowsImplicitlySelectedSubtypes)

@@ -8,6 +8,7 @@ SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-only
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.READ_USER_DICTIONARY" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.VIBRATE" />
@@ -102,6 +103,11 @@ SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-only
             android:theme="@style/TransparentActivityTheme" android:excludeFromRecents="true" android:noHistory="true"
             android:taskAffinity="" android:launchMode="singleInstance"/>
 
+        <!-- asks for the microphone permission, which the keyboard cannot request itself -->
+        <activity android:name="helium314.keyboard.latin.voice.VoicePermissionActivity" android:exported="false"
+            android:theme="@style/TransparentActivityTheme" android:excludeFromRecents="true" android:noHistory="true"
+            android:taskAffinity=""/>
+
         <!-- Broadcast receivers -->
         <receiver android:name="SystemBroadcastReceiver"
                 android:exported="true">
@@ -138,6 +144,10 @@ SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-only
     </application>
 
     <queries>
+        <!-- To find a speech recognizer for built-in voice input -->
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
         <!-- To list apps that can create shortcuts for toolbar keys -->
         <intent>
             <action android:name="android.intent.action.CREATE_SHORTCUT" />
