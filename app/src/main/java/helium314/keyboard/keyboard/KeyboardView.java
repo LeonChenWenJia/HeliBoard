@@ -587,6 +587,19 @@ public class KeyboardView extends View {
             canvas.drawText(key.getCode() == ',' ? "/" : ">", hx, keyHeight - charH * 0.5f, paint);
         }
 
+        // flick hints on the number row: "1" up = "~", "2" up = "="
+        if ((key.getCode() == '1' || key.getCode() == '2') && mShowsHints && keyboard != null
+                && keyboard.mId.getElement().isAlphabet() && Settings.getValues().mFlickTyping) {
+            paint.setTextSize(key.selectHintTextSize(params) * mHintFontSizeMultiplier);
+            paint.setColor(key.selectHintTextColor(params));
+            paint.setTypeface(Typeface.DEFAULT_BOLD);
+            paint.setTextAlign(Align.CENTER);
+            blendAlpha(paint, params.mAnimAlpha);
+            final float charH = TypefaceUtils.getReferenceCharHeight(paint);
+            final float charW = TypefaceUtils.getReferenceCharWidth(paint);
+            canvas.drawText(key.getCode() == '1' ? "~" : "=", keyWidth - charW * 1.25f, charH * 1.5f, paint);
+        }
+
         // Draw key icon.
         if (label == null && icon != null) {
             int iconWidth = key.getCode() == Constants.CODE_SPACE && icon instanceof NinePatchDrawable
