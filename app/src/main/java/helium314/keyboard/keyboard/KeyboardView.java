@@ -587,8 +587,8 @@ public class KeyboardView extends View {
             canvas.drawText(key.getCode() == ',' ? "/" : ">", hx, keyHeight - charH * 0.5f, paint);
         }
 
-        // flick hint on the number row "1": up = "~"
-        if (key.getCode() == '1' && mShowsHints && keyboard != null
+        // flick hints on the number row: "1" up = "~", "2" up = "="
+        if ((key.getCode() == '1' || key.getCode() == '2') && mShowsHints && keyboard != null
                 && keyboard.mId.getElement().isAlphabet() && Settings.getValues().mFlickTyping) {
             paint.setTextSize(key.selectHintTextSize(params) * mHintFontSizeMultiplier);
             paint.setColor(key.selectHintTextColor(params));
@@ -597,7 +597,7 @@ public class KeyboardView extends View {
             blendAlpha(paint, params.mAnimAlpha);
             final float charH = TypefaceUtils.getReferenceCharHeight(paint);
             final float charW = TypefaceUtils.getReferenceCharWidth(paint);
-            canvas.drawText("~", keyWidth - charW * 1.25f, charH * 1.5f, paint);
+            canvas.drawText(key.getCode() == '1' ? "~" : "=", keyWidth - charW * 1.25f, charH * 1.5f, paint);
         }
 
         // Draw key icon.
