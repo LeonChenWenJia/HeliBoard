@@ -1289,14 +1289,15 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         return popupKeys != null && index < popupKeys.length ? index : FLICK_BASE_KEY;
     }
 
-    /** Comma flicked down types '/' and up types '%', period flicked down types '>' and up types '<', '1' flicked up types '~', '2' flicked up types '=' (alphabet keyboards only). */
+    /** Comma flicked down types '/' and up types '%', period flicked down types '>' and up types '<', q flicked up types '~', w flicked up types '=' (alphabet keyboards only). */
     private int getFlickChar(final Key flickKey, final int index) {
         if (mKeyboard == null || !mKeyboard.mId.getElement().isAlphabet()) return 0;
         final int code = flickKey.getCode();
         if (code == ',') return index == 0 ? '/' : index == 3 ? '%' : 0;
         if (code == '.') return index == 0 ? '>' : index == 3 ? '<' : 0;
-        if (code == '1') return index == 3 ? '~' : 0; // number row only, as symbols/numpad are not alphabet
-        if (code == '2') return index == 3 ? '=' : 0;
+        // q flicked up types '~', w flicked up types '=' (flick down still types the digit hint)
+        if (code == 'q' || code == 'Q') return index == 3 ? '~' : 0;
+        if (code == 'w' || code == 'W') return index == 3 ? '=' : 0;
         return 0;
     }
 
