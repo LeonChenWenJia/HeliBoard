@@ -195,6 +195,7 @@ fun launchToolbarShortcut(context: Context, shortcut: ToolbarShortcut, action: S
             toastFailed(context, shortcut)
             return
         }
+        if (pkg == LAUNCHPAD_PACKAGE) helium314.keyboard.latin.LatinIME.keepWindowShownForLaunch()
         context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     } catch (e: Exception) {
         Log.w("ToolbarShortcuts", "could not start shortcut ${shortcut.label}", e)
