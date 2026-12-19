@@ -1329,6 +1329,11 @@ New dictionary:
     <string name="hide_keyboard" tools:keep="@string/hide_keyboard">Hide keyboard</string>
     <string name="timestamp" tools:keep="@string/timestamp">Timestamp</string>
     <string name="back" tools:keep="@string/back">Back</string>
+    <string name="voice_new" tools:keep="@string/voice_new">Voice (new)</string>
+    <string name="voice_mode_listening">Listening…</string>
+    <string name="voice_mode_processing">Processing…</string>
+    <string name="voice_mode_cancel">Cancel</string>
+    <string name="voice_mode_done">Done</string>
     <string name="floating_keep" tools:keep="@string/floating_keep">Floating Keep</string>
     <string name="ctrl" tools:keep="@string/ctrl">Ctrl</string>
     <string name="alt" tools:keep="@string/alt">Alt</string>

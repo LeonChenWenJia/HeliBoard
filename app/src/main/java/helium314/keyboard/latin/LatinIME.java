@@ -614,6 +614,7 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onDestroy() {
+        if (mVoiceMode != null) mVoiceMode.cancel();
         mClipboardHistoryManager.onDestroy();
         mDictionaryFacilitator.closeDictionaries();
         mSettings.onDestroy();
@@ -944,6 +945,7 @@ public class LatinIME extends InputMethodService implements
 
     void onFinishInputViewInternal(final boolean finishingInput) {
         super.onFinishInputView(finishingInput);
+        if (mVoiceMode != null) mVoiceMode.cancel();
         Log.i(TAG, "onFinishInputView");
         cleanupInternalStateForFinishInput();
     }
@@ -1261,6 +1263,14 @@ public class LatinIME extends InputMethodService implements
                 mInputLogic.onCodeInput(mSettings.getCurrent(), event, mKeyboardSwitcher.getKeyboardCapsMode(), mHandler);
         updateStateAfterInputTransaction(completeInputTransaction);
         mKeyboardSwitcher.onEvent(event, getCurrentAutoCapsState(), getCurrentRecapitalizeState());
+    }
+
+    // in-app voice typing (new voice key); the old VOICE_INPUT key is unchanged
+    private helium314.keyboard.voice.VoiceModeController mVoiceMode;
+
+    public void toggleVoiceMode() {
+        if (mVoiceMode == null) mVoiceMode = new helium314.keyboard.voice.VoiceModeController(this);
+        mVoiceMode.toggle();
     }
 
     // called by StuffReceiver when an outside app sends the voice input broadcast

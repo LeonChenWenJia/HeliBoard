@@ -67,6 +67,7 @@ fun getCodeForToolbarKey(key: ToolbarKey) = Settings.getInstance().getCustomTool
 /** the key code of the toolbar key, ignoring any custom code */
 fun getDefaultCodeForToolbarKey(key: ToolbarKey) = when (key) {
     VOICE -> KeyCode.VOICE_INPUT
+    VOICE_NEW -> KeyCode.VOICE_INPUT_NEW
     CLIPBOARD -> KeyCode.CLIPBOARD
     NUMPAD -> KeyCode.NUMPAD
     DPAD -> KeyCode.DPAD
@@ -142,7 +143,7 @@ enum class ToolbarKey {
     INCOGNITO, AUTOCORRECT, CLEAR_CLIPBOARD, CLOSE_HISTORY, EMOJI, LEFT, RIGHT, UP, DOWN, WORD_LEFT, WORD_RIGHT,
     PAGE_UP, PAGE_DOWN, FULL_LEFT, FULL_RIGHT, PAGE_START, PAGE_END, BACKGROUND_GATHERING,
     DELETE_WORD, COPY_ALL, TAB, ESCAPE, SHIFT_ENTER, NEXT_FIELD, LANGUAGE_SWITCH, HIDE_KEYBOARD, TIMESTAMP, BACK,
-    CTRL, ALT, META, FN, FLOATING_KEEP
+    CTRL, ALT, META, FN, FLOATING_KEEP, VOICE_NEW
 }
 
 enum class ToolbarMode {
