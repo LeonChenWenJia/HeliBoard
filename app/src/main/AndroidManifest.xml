@@ -162,5 +162,7 @@ SPDX-License-Identifier: Apache-2.0 AND GPL-3.0-only
         <package android:name="com.x8bit.bitwarden" />
         <package android:name="com.authy.authy" />
         <package android:name="com.taskliner.app" />
+        <package android:name="com.arslan.textgrab" />
+        <package android:name="com.pleco.chinesesystem" />
     </queries>
 </manifest>
