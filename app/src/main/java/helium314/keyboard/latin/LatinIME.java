@@ -1026,8 +1026,19 @@ public class LatinIME extends InputMethodService implements
         super.onExtractedCursorMovement(dx, dy);
     }
 
+    private static volatile long sKeepWindowUntil = 0;
+
+    /** Keeps the keyboard window shown for a moment, so launching Launchpad Search (which shows the keyboard itself) does not flicker it. */
+    public static void keepWindowShownForLaunch() {
+        sKeepWindowUntil = android.os.SystemClock.uptimeMillis() + 1500;
+    }
+
     @Override
     public void hideWindow() {
+        if (android.os.SystemClock.uptimeMillis() < sKeepWindowUntil) {
+            Log.i(TAG, "hideWindow ignored: launching Launchpad");
+            return;
+        }
         Log.i(TAG, "hideWindow");
         if (hasSuggestionStripView() && mSettings.getCurrent().mToolbarMode == ToolbarMode.EXPANDABLE)
             mSuggestionStripView.setToolbarVisibility(false);
