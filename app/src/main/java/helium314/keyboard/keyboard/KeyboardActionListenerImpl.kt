@@ -252,6 +252,10 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
         keyboardSwitcher.onFinishSlidingInput(latinIME.currentAutoCapsState, latinIME.currentRecapitalizeState)
 
     override fun onCustomRequest(request: KeyboardActionListener.CustomAction) = when (request) {
+        KeyboardActionListener.CustomAction.NAVIGATE_FORWARD -> {
+            inputLogic.sendDownUpKeyEvent(KeyEvent.KEYCODE_FORWARD)
+            true
+        }
         KeyboardActionListener.CustomAction.SHOW_INPUT_METHOD_PICKER -> latinIME.showInputPickerDialog()
         KeyboardActionListener.CustomAction.TOUCHPAD_ON -> {
             keyboardSwitcher.mainKeyboardView?.alpha = 0.5f
