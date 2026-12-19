@@ -1242,6 +1242,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
     private static final int FLICK_SELECT_LINE = -7; // space key flicked down
     private static final int FLICK_SELECT_ALL = -8; // space key flicked up
     private static final int FLICK_HIDE_KEYBOARD = -9; // ?123 key flicked down
+    private static final int FLICK_FORWARD = -10; // enter key flicked right
     private static final int FLICK_CHAR_BASE = -100; // comma / period flick: -100 - code point to type
     private static final int FLICK_BASE_KEY = -2; // flicked in a direction without popup key -> type the first key
 
@@ -1264,8 +1265,8 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
                     * Math.min(mKeyboard.mMostCommonKeyWidth, mKeyboard.mMostCommonKeyHeight));
             return dY < t && flickKey.isOnKey(x, y) ? FLICK_NONE : FLICK_HIDE_KEYBOARD;
         }
-        // delete, enter and space: only vertical flicks, horizontal moves stay the delete slider / enter drag / space swipe
-        if ((isDelete || isEnter || isSpace) && abs(dX) > abs(dY))
+        // Preserve delete and space swipes and the enter drag towards the keyboard center.
+        if ((isDelete || isSpace || (isEnter && dX < 0)) && abs(dX) > abs(dY))
             return FLICK_NONE;
         if (!isDelete && !isEnter && !isSpace && isSwiper(flickKey.getCode()))
             return FLICK_NONE;
@@ -1280,8 +1281,8 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
             return index == 0 ? FLICK_DELETE_WORD : FLICK_DELETE_LINE_END;
         if (isSpace) // flick down selects the line, flick up selects all (both copy)
             return index == 0 ? FLICK_SELECT_LINE : FLICK_SELECT_ALL;
-        if (isEnter) // flick down goes to the next field, flick up to the previous one
-            return index == 0 ? FLICK_ACTION_NEXT : FLICK_ACTION_PREVIOUS;
+        if (isEnter) // right requests forward navigation; down and up change fields
+            return index == 2 ? FLICK_FORWARD : index == 0 ? FLICK_ACTION_NEXT : FLICK_ACTION_PREVIOUS;
         final int flickChar = getFlickChar(flickKey, index);
         if (flickChar != 0)
             return FLICK_CHAR_BASE - flickChar;
@@ -1303,6 +1304,10 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
     }
 
     private void commitFlick(final Key flickKey, final int index, final long eventTime) {
+        if (index == FLICK_FORWARD) {
+            sListener.onCustomRequest(KeyboardActionListener.CustomAction.NAVIGATE_FORWARD);
+            return;
+        }
         if (index <= FLICK_CHAR_BASE) {
             final int code = FLICK_CHAR_BASE - index;
             sTypingTimeRecorder.onCodeInput(code, eventTime);

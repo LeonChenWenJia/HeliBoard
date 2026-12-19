@@ -2,9 +2,13 @@ package helium314.keyboard
 
 import android.view.MotionEvent
 import helium314.keyboard.keyboard.KeyboardElement
+import helium314.keyboard.keyboard.KeyboardActionListener
 import helium314.keyboard.keyboard.KeyboardSwitcher
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
 import helium314.keyboard.latin.LatinIME
+import helium314.keyboard.latin.common.Constants
+import helium314.keyboard.latin.settings.Settings
+import helium314.keyboard.latin.utils.prefs
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
@@ -83,6 +87,38 @@ class InputTest {
         touchKey('f'.code, MotionEvent.ACTION_UP)
         assertEquals("f", ShadowInputMethodService.text)
         assertEquals(KeyboardElement.ALPHABET_SHIFT_LOCKED, keyboardSwitcher.keyboard?.mId?.element)
+    }
+
+    @Test fun enterFlickRightRequestsForward() {
+        latinIME.prefs().edit().putBoolean(Settings.PREF_FLICK_TYPING, true).commit()
+        val actions = mutableListOf<KeyboardActionListener.CustomAction>()
+        val codes = mutableListOf<Int>()
+        val view = keyboardSwitcher.mainKeyboardView!!
+        view.setKeyboardActionListener(object : KeyboardActionListener.Adapter() {
+            override fun onCustomRequest(request: KeyboardActionListener.CustomAction): Boolean {
+                actions.add(request)
+                return true
+            }
+            override fun onCodeInput(primaryCode: Int, x: Int, y: Int, isKeyRepeat: Boolean) {
+                codes.add(primaryCode)
+            }
+        })
+        try {
+            val key = keyboardSwitcher.keyboard!!.getKey(Constants.CODE_ENTER)!!
+            val x = key.x + key.width / 2f
+            val y = key.y + key.height / 2f
+            fun touch(action: Int, dx: Float, dy: Float, time: Long) {
+                view.onTouchEvent(MotionEvent.obtain(0, time, action, x + dx, y + dy, 0))
+            }
+            touch(MotionEvent.ACTION_DOWN, 0f, 0f, 100)
+            touch(MotionEvent.ACTION_MOVE, key.width.toFloat(), 0f, 120)
+            touch(MotionEvent.ACTION_UP, key.width.toFloat(), 0f, 140)
+            assertEquals(listOf(KeyboardActionListener.CustomAction.NAVIGATE_FORWARD), actions)
+            assertEquals(emptyList(), codes)
+        } finally {
+            view.setKeyboardActionListener(latinIME.mKeyboardActionListener)
+            latinIME.prefs().edit().remove(Settings.PREF_FLICK_TYPING).commit()
+        }
     }
 
     private fun touchKey(code: Int, action: Int, eventTime: Long = 0L) {
