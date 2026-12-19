@@ -39,12 +39,19 @@ val bitwardenShortcut = ToolbarShortcut("builtin_bitwarden", "Bitwarden", FLOAT_
 /** Taskliner opens floating; flick down opens its quick capture sheet through the logseq://mobile/go/date-capture deep link. */
 val tasklinerShortcut = ToolbarShortcut("builtin_taskliner", "Taskliner", FLOAT_PREFIX + TASKLINER_PACKAGE,
     flickDown = "intent:logseq://mobile/go/date-capture#Intent;action=android.intent.action.VIEW;package=$TASKLINER_PACKAGE;end")
-val builtinShortcuts = listOf(launchpadShortcut, bitwardenShortcut, tasklinerShortcut)
+private const val TEXTGRAB_PACKAGE = "com.arslan.textgrab"
+private const val PLECO_PACKAGE = "com.pleco.chinesesystem"
+/** TextGrab: tap runs its screen OCR (exported CaptureActivity, ASSIST action); flick down runs Pleco's Screen Reader (DoScreenReaderActivity; the DoScreenOCRActivity path only shows a demo text). */
+val textGrabShortcut = ToolbarShortcut("builtin_textgrab", "TextGrab",
+    "intent:#Intent;action=android.intent.action.ASSIST;component=$TEXTGRAB_PACKAGE/.CaptureActivity;end",
+    flickDown = "intent:plecodoscreenreaderactivity://x#Intent;action=android.intent.action.VIEW;component=$PLECO_PACKAGE/.DoScreenReaderActivity;end")
+val builtinShortcuts = listOf(launchpadShortcut, bitwardenShortcut, tasklinerShortcut, textGrabShortcut)
 
 private fun builtinPackage(shortcut: ToolbarShortcut) = when (shortcut.id) {
     launchpadShortcut.id -> LAUNCHPAD_PACKAGE
     bitwardenShortcut.id -> BITWARDEN_PACKAGE
     tasklinerShortcut.id -> TASKLINER_PACKAGE
+    textGrabShortcut.id -> TEXTGRAB_PACKAGE
     else -> null
 }
 
