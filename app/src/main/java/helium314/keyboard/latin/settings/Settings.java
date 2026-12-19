@@ -364,7 +364,9 @@ public final class Settings implements SharedPreferences.OnSharedPreferenceChang
     }
 
     public static ToolbarMode readToolbarMode(final SharedPreferences prefs) {
-        return ToolbarMode.valueOf(prefs.getString(PREF_TOOLBAR_MODE, Defaults.PREF_TOOLBAR_MODE));
+        final ToolbarMode mode = ToolbarMode.valueOf(prefs.getString(PREF_TOOLBAR_MODE, Defaults.PREF_TOOLBAR_MODE));
+        // the expandable toolbar was removed: only the row of (formerly pinned) toolbar keys remains
+        return mode == ToolbarMode.HIDDEN ? mode : ToolbarMode.SUGGESTION_STRIP;
     }
 
     public static KeyboardActionListener.SwipeAction readHorizontalSpaceSwipe(SharedPreferences prefs) {
