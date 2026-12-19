@@ -58,6 +58,22 @@
     <string name="settings_screen_theme">Theme</string>
     <!-- Settings category title for Preference/Input settings -->
     <string name="settings_category_input">Input</string>
+    <!-- Settings category for voice input -->
+    <string name="settings_category_voice_input">Voice input</string>
+    <string name="voice_builtin">Built-in voice input</string>
+    <string name="voice_builtin_summary">Dictate with the keyboard itself and use the voice commands “send” and “clear”. Turn off to hand over to another voice input method</string>
+    <string name="voice_clear_mode">Voice command “clear”</string>
+    <string name="voice_clear_mode_trailing">Utterance ends with “clear”</string>
+    <string name="voice_clear_mode_strict">Only when “clear” is said alone</string>
+    <string name="voice_clear_mode_off">Off</string>
+    <string name="voice_send_at_end">Utterance ending with “send” also sends</string>
+    <string name="voice_send_at_end_summary">By default only a lone “send” sends. Risky: “…please send” would send the message</string>
+    <string name="voice_listening">Listening…</string>
+    <string name="voice_cleared">Cleared</string>
+    <string name="voice_undo">Undo</string>
+    <string name="voice_no_send_action">No send action here</string>
+    <string name="voice_permission_needed">Allow microphone access to use voice input</string>
+    <string name="voice_error">Voice input unavailable</string>
     <!-- Settings category title for Preference/Additional keys settings -->
     <string name="settings_category_additional_keys">Additional keys</string>
     <!-- Settings category title for Preference/Additional keys settings -->

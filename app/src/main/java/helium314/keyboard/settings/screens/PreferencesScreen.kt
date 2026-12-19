@@ -97,6 +97,10 @@ fun PreferencesScreen(
         if (clipboardHistoryEnabled && prefs.getBoolean(Settings.PREF_CLIPBOARD_USE_FILES, Defaults.PREF_CLIPBOARD_USE_FILES))
             Settings.PREF_CLIPBOARD_OCR else null,
         if (clipboardHistoryEnabled) Settings.PREF_CLIPBOARD_EXPORT_IMPORT else null,
+        R.string.settings_category_voice_input,
+        Settings.PREF_VOICE_BUILTIN,
+        if (prefs.getBoolean(Settings.PREF_VOICE_BUILTIN, Defaults.PREF_VOICE_BUILTIN)) Settings.PREF_VOICE_CLEAR_MODE else null,
+        if (prefs.getBoolean(Settings.PREF_VOICE_BUILTIN, Defaults.PREF_VOICE_BUILTIN)) Settings.PREF_VOICE_SEND_AT_END else null,
     )
     SearchSettingsScreen(
         onClickBack = onClickBack,
@@ -106,6 +110,23 @@ fun PreferencesScreen(
 }
 
 fun createPreferencesSettings(context: Context) = listOf(
+    Setting(context, Settings.PREF_VOICE_BUILTIN, R.string.voice_builtin, R.string.voice_builtin_summary) {
+        SwitchPreference(it, Defaults.PREF_VOICE_BUILTIN)
+    },
+    Setting(context, Settings.PREF_VOICE_CLEAR_MODE, R.string.voice_clear_mode) {
+        ListPreference(
+            it,
+            listOf(
+                stringResource(R.string.voice_clear_mode_trailing) to "trailing",
+                stringResource(R.string.voice_clear_mode_strict) to "strict",
+                stringResource(R.string.voice_clear_mode_off) to "off"
+            ),
+            Defaults.PREF_VOICE_CLEAR_MODE
+        )
+    },
+    Setting(context, Settings.PREF_VOICE_SEND_AT_END, R.string.voice_send_at_end, R.string.voice_send_at_end_summary) {
+        SwitchPreference(it, Defaults.PREF_VOICE_SEND_AT_END)
+    },
     Setting(context, Settings.PREF_SAVE_SUBTYPE_PER_APP, R.string.save_subtype_per_app) {
         SwitchPreference(it, Defaults.PREF_SAVE_SUBTYPE_PER_APP)
     },

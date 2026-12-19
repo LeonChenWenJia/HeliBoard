@@ -188,6 +188,9 @@ object Defaults {
     val PREF_PINNED_TOOLBAR_KEYS = defaultPinnedToolbarPref
     val PREF_TOOLBAR_KEYS = defaultToolbarPref
     const val PREF_AUTO_SHOW_TOOLBAR = false
+    const val PREF_VOICE_BUILTIN = true
+    const val PREF_VOICE_CLEAR_MODE = "trailing"
+    const val PREF_VOICE_SEND_AT_END = false
     const val PREF_AUTO_HIDE_TOOLBAR = false
     val PREF_CLIPBOARD_TOOLBAR_KEYS = defaultClipboardToolbarPref
     const val PREF_ABC_AFTER_EMOJI = false

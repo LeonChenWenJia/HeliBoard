@@ -437,6 +437,16 @@ class KeyboardSwitcher private constructor() {
         }, timeMillis.toLong())
     }
 
+    /** shows (or with null text hides) the chip used for voice input status; [onClick] makes it tappable (e.g. "Undo") */
+    fun showVoiceChip(text: CharSequence?, onClick: (() -> Unit)? = null) {
+        val chip = inputView?.voiceChip ?: return
+        chip.text = text
+        chip.isGone = text == null
+        chip.isClickable = onClick != null
+        chip.setOnClickListener(onClick?.let { c -> { _: android.view.View -> c() } })
+        chip.bringToFront()
+    }
+
     fun setBackgroundGatheringIndicator(enabled: Boolean, hasData: Boolean, saving: Boolean) {
         val backgroundGatheringIndicator = inputView?.mainKeyboardFrame?.backgroundGatheringIndicator ?: return
         backgroundGatheringIndicator.isVisible = enabled
