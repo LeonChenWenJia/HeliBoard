@@ -1,3 +1,5 @@
+import java.net.URI
+import java.security.MessageDigest
 import com.android.build.api.variant.ApplicationVariant
 
 plugins {
@@ -115,7 +117,26 @@ android {
     }
 }
 
+// sherpa-onnx (Apache-2.0) is not on Maven; fetch the release AAR once into the build dir instead of committing 58 MB
+val sherpaAar = layout.buildDirectory.file("sherpa/sherpa-onnx-2.0.4.aar")
+val fetchSherpa = tasks.register("fetchSherpaOnnx") {
+    val out = sherpaAar.get().asFile
+    outputs.file(out)
+    doLast {
+        if (out.exists()) return@doLast
+        out.parentFile.mkdirs()
+        val tmp = File(out.parentFile, "download.tmp")
+        URI.create("https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.4/sherpa-onnx-2.0.4.aar").toURL().openStream().use { i ->
+            tmp.outputStream().use { o -> i.copyTo(o) }
+        }
+        val sha = MessageDigest.getInstance("SHA-256").digest(tmp.readBytes()).joinToString("") { "%02x".format(it) }
+        check(sha == "1a0408dd0b315e20c2f7a340476c56e5581e923f44e0dc38e9f7750640905efc") { "sherpa-onnx aar checksum mismatch: $sha" }
+        tmp.renameTo(out)
+    }
+}
+
 dependencies {
+    implementation(files(sherpaAar).builtBy(fetchSherpa))
     // androidx
     implementation("androidx.core:core-ktx:1.17.0") // 1.18.0 requires minSdk 23
     implementation("androidx.recyclerview:recyclerview:1.4.0")

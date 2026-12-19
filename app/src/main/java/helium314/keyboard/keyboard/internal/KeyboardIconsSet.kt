@@ -167,6 +167,7 @@ class KeyboardIconsSet private constructor() {
                     ToolbarKey.HIDE_KEYBOARD -> R.drawable.ic_keyboard_hide
                     ToolbarKey.TIMESTAMP -> R.drawable.ic_clock
                     ToolbarKey.FLOATING_KEEP -> R.drawable.ic_edit
+                    ToolbarKey.VOICE_NEW -> R.drawable.ic_voice_new
                     ToolbarKey.BACK -> R.drawable.ic_dpad_left
                     ToolbarKey.CTRL -> R.drawable.ic_key_ctrl
                     ToolbarKey.ALT -> R.drawable.ic_key_alt
@@ -246,6 +247,7 @@ class KeyboardIconsSet private constructor() {
                     ToolbarKey.HIDE_KEYBOARD -> R.drawable.ic_keyboard_hide
                     ToolbarKey.TIMESTAMP -> R.drawable.ic_clock
                     ToolbarKey.FLOATING_KEEP -> R.drawable.ic_edit
+                    ToolbarKey.VOICE_NEW -> R.drawable.ic_voice_new
                     ToolbarKey.BACK -> R.drawable.ic_dpad_left
                     ToolbarKey.CTRL -> R.drawable.ic_key_ctrl
                     ToolbarKey.ALT -> R.drawable.ic_key_alt
@@ -325,6 +327,7 @@ class KeyboardIconsSet private constructor() {
                     ToolbarKey.HIDE_KEYBOARD -> R.drawable.ic_keyboard_hide
                     ToolbarKey.TIMESTAMP -> R.drawable.ic_clock
                     ToolbarKey.FLOATING_KEEP -> R.drawable.ic_edit
+                    ToolbarKey.VOICE_NEW -> R.drawable.ic_voice_new
                     ToolbarKey.BACK -> R.drawable.ic_dpad_left_rounded
                     ToolbarKey.CTRL -> R.drawable.ic_key_ctrl
                     ToolbarKey.ALT -> R.drawable.ic_key_alt

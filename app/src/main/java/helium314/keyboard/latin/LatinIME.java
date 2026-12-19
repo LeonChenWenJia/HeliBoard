@@ -486,6 +486,7 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onCreate() {
+        registerVoiceDebugReceiver();
         mSettings.startListener();
         KeyboardIconsSet.Companion.getInstance().loadIcons(this);
         mRichImm = RichInputMethodManager.getInstance();
@@ -614,6 +615,7 @@ public class LatinIME extends InputMethodService implements
 
     @Override
     public void onDestroy() {
+        if (mVoiceMode != null) mVoiceMode.cancel();
         mClipboardHistoryManager.onDestroy();
         mDictionaryFacilitator.closeDictionaries();
         mSettings.onDestroy();
@@ -944,6 +946,7 @@ public class LatinIME extends InputMethodService implements
 
     void onFinishInputViewInternal(final boolean finishingInput) {
         super.onFinishInputView(finishingInput);
+        if (mVoiceMode != null) mVoiceMode.cancel();
         Log.i(TAG, "onFinishInputView");
         cleanupInternalStateForFinishInput();
     }
@@ -1261,6 +1264,33 @@ public class LatinIME extends InputMethodService implements
                 mInputLogic.onCodeInput(mSettings.getCurrent(), event, mKeyboardSwitcher.getKeyboardCapsMode(), mHandler);
         updateStateAfterInputTransaction(completeInputTransaction);
         mKeyboardSwitcher.onEvent(event, getCurrentAutoCapsState(), getCurrentRecapitalizeState());
+    }
+
+    // in-app voice typing (new voice key); the old VOICE_INPUT key is unchanged
+    private helium314.keyboard.voice.VoiceModeController mVoiceMode;
+
+    /** Debug builds only: `adb shell am broadcast -a helium314.keyboard.voice.DEBUG --es wav /path.wav` or `--ez download true`. */
+    private void registerVoiceDebugReceiver() {
+        if (!BuildConfig.DEBUG) return;
+        androidx.core.content.ContextCompat.registerReceiver(this, new android.content.BroadcastReceiver() {
+            @Override public void onReceive(android.content.Context context, android.content.Intent intent) {
+                if (intent.getBooleanExtra("download", false)) {
+                    helium314.keyboard.voice.ModelManager.INSTANCE.download(LatinIME.this,
+                        p -> { android.util.Log.i("VoiceModel", "progress " + (int) (p * 100)); return kotlin.Unit.INSTANCE; },
+                        err -> { android.util.Log.i("VoiceModel", "download done, error=" + err); return kotlin.Unit.INSTANCE; });
+                }
+                final String wav = intent.getStringExtra("wav");
+                if (wav != null) {
+                    if (mVoiceMode == null) mVoiceMode = new helium314.keyboard.voice.VoiceModeController(LatinIME.this);
+                    mVoiceMode.startFromWav(wav);
+                }
+            }
+        }, new android.content.IntentFilter("helium314.keyboard.voice.DEBUG"), androidx.core.content.ContextCompat.RECEIVER_EXPORTED);
+    }
+
+    public void toggleVoiceMode() {
+        if (mVoiceMode == null) mVoiceMode = new helium314.keyboard.voice.VoiceModeController(this);
+        mVoiceMode.toggle();
     }
 
     // called by StuffReceiver when an outside app sends the voice input broadcast
