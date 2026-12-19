@@ -3,31 +3,40 @@ package helium314.keyboard.voice
 
 import android.Manifest
 import android.content.Intent
+import android.util.Log
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.Toast
 import helium314.keyboard.keyboard.KeyboardSwitcher
+import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
 import helium314.keyboard.latin.LatinIME
 import helium314.keyboard.latin.R
+import helium314.keyboard.latin.common.Constants
 import helium314.keyboard.latin.permissions.PermissionsUtil
+import helium314.keyboard.latin.utils.prefs
+import java.util.concurrent.Executors
 
 /**
  * State machine for in-app voice typing: idle -> listening -> processing -> idle.
  * Separate from the old mic key (KeyCode.VOICE_INPUT), which still switches to the shortcut IME.
- * Everything runs on the main thread.
+ *
+ * Threading: the engine and all editor access are on the main thread; the pipeline (fuzzy correction, grammar,
+ * post-processing, possibly a network call) runs on one serial background thread so segments stay in order.
  */
-class VoiceModeController @JvmOverloads constructor(
-    private val ime: LatinIME,
-    private val engineFactory: () -> AsrEngine = { SpeechRecognizerEngine(ime) },
-    private val postProcessor: TranscriptPostProcessor = RulesPostProcessor,
-    private val grammar: CommandGrammar = PassthroughGrammar,
-) : AsrEngine.Listener {
+class VoiceModeController(private val ime: LatinIME) : AsrEngine.Listener {
     enum class State { IDLE, LISTENING, PROCESSING }
 
     var state = State.IDLE
         private set
     private var engine: AsrEngine? = null
     private var view: VoiceModeView? = null
+    private val worker = Executors.newSingleThreadExecutor { Thread(it, "voice-pipeline") }
+    private var pipeline: VoicePipeline? = null
+    private var grammar = TalonGrammar()
+    /** exact strings committed in this session, newest last; session-scoped undo */
+    private val spans = ArrayDeque<String>()
+    private var session = 0
+    private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
 
     /** Tapping the key while voice mode is active finishes the utterance. */
     fun toggle() = when (state) {
@@ -36,37 +45,72 @@ class VoiceModeController @JvmOverloads constructor(
         State.PROCESSING -> {}
     }
 
-    fun start() {
+    fun start(sourceOverride: (() -> PcmSource)? = null) {
         if (state != State.IDLE) return
-        if (!PermissionsUtil.checkAllPermissionsGranted(ime, Manifest.permission.RECORD_AUDIO)) {
+        if (sourceOverride == null && !PermissionsUtil.checkAllPermissionsGranted(ime, Manifest.permission.RECORD_AUDIO)) {
             ime.startActivity(Intent(ime, VoicePermissionActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             return
         }
-        val wrapper = KeyboardSwitcher.getInstance().wrapperView
-        if (wrapper == null) return
-        val v = VoiceModeView(ime, ::cancel, ::done)
+        val wrapper = KeyboardSwitcher.getInstance().wrapperView ?: return
+        val prefs = VoicePrefs(ime.prefs())
+        val hotwords = HotwordSource.load(ime, prefs)
+        grammar = TalonGrammar()
+        pipeline = VoicePipeline(
+            if (hotwords.isEmpty()) null else FuzzyCorrector(hotwords),
+            if (prefs.commands) grammar else PassthroughGrammar,
+            postProcessor(prefs),
+        )
+        session++
+        spans.clear()
+        val v = VoiceModeView(ime, ::cancel, ::retry, ::done)
         v.setStatus(ime.getString(R.string.voice_mode_listening))
         wrapper.addView(v, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         view = v
         state = State.LISTENING
-        engine = engineFactory().also { it.start(this) }
+        val e = createEngine(prefs, hotwords, sourceOverride)
+        engine = e
+        e.start(this)
     }
 
-    /** Stop listening; the final result is committed when it arrives. */
+    private fun createEngine(prefs: VoicePrefs, hotwords: List<String>, source: (() -> PcmSource)?): AsrEngine {
+        if (prefs.engine == "sherpa") {
+            if (ModelManager.isInstalled(ime)) return if (source != null) SherpaAsrEngine(ime, hotwords, source) else SherpaAsrEngine(ime, hotwords)
+            Toast.makeText(ime, R.string.voice_model_missing, Toast.LENGTH_LONG).show()
+        }
+        return SpeechRecognizerEngine(ime)
+    }
+
+    private fun postProcessor(prefs: VoicePrefs): TranscriptPostProcessor {
+        val rules = RulesPostProcessor(prefs.finalPeriod)
+        return when (prefs.postProcessing) {
+            "cloud" -> if (prefs.cloudUrl.isBlank()) rules else CloudPostProcessor(prefs.cloudUrl, prefs.cloudKey, prefs.cloudModel, rules)
+            else -> rules // "llm" is not implemented, see VoiceSettingsScreen
+        }
+    }
+
+    /** Stop listening; remaining speech is finalized and committed. */
     fun done() {
         if (state != State.LISTENING) return
         state = State.PROCESSING
         view?.setStatus(ime.getString(R.string.voice_mode_processing))
+        view?.setListening(false)
         engine?.stop()
     }
 
     fun cancel() {
+        session++ // drops results of segments still in the pipeline
         engine?.cancel()
         finish()
     }
 
+    fun retry() {
+        if (state == State.IDLE) return
+        cancel()
+        start()
+    }
+
     /** Release everything, e.g. when the input view goes away. */
-    fun finish() {
+    private fun finish() {
         engine?.destroy()
         engine = null
         view?.let { (it.parent as? ViewGroup)?.removeView(it) }
@@ -79,19 +123,86 @@ class VoiceModeController @JvmOverloads constructor(
     }
 
     override fun onFinal(text: String) {
-        val before = ime.currentInputConnection?.getTextBeforeCursor(8, 0) ?: ""
-        val processed = postProcessor.process(text, before)
-        for (action in grammar.parse(processed)) when (action) {
-            is VoiceAction.Commit -> {
-                val needsSpace = before.isNotEmpty() && !before.last().isWhitespace()
-                ime.onTextInput(if (needsSpace) " " + action.text else action.text)
+        val my = session
+        val p = pipeline ?: return
+        val before = textBefore()
+        worker.execute {
+            val out = runCatching { p.run(text, before) }.getOrElse { Log.e(TAG, "pipeline failed", it); null } ?: return@execute
+            view?.post {
+                if (my != session) return@post
+                out.actions.forEach(::execute)
+                view?.setSuggestions(out.suggestions, ::applySuggestion)
+                if (state == State.LISTENING) view?.setStatus("")
             }
         }
-        finish()
     }
 
     override fun onError(message: String) {
         Toast.makeText(ime, message, Toast.LENGTH_SHORT).show()
+        session++
         finish()
     }
+
+    override fun onEnded() {
+        val my = session
+        // queue behind segments still being post-processed
+        worker.execute { mainHandler.post { if (my == session) finish() } }
+    }
+
+    private fun textBefore(): CharSequence = ime.currentInputConnection?.getTextBeforeCursor(64, 0) ?: ""
+
+    private fun execute(a: VoiceAction) {
+        when (a) {
+            is VoiceAction.Text -> commit(a.text, attachLeft = false)
+            is VoiceAction.Literal -> commit(a.text, a.attachLeft)
+            VoiceAction.Undo -> undoLast()
+            VoiceAction.DeleteLastWord -> { spans.clear(); ime.onCodeInput(KeyCode.DELETE_WORD, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false) }
+            VoiceAction.GoToStart -> navigate(KeyCode.MOVE_START_OF_PAGE)
+            VoiceAction.GoToEnd -> navigate(KeyCode.MOVE_END_OF_PAGE)
+            is VoiceAction.MakeList -> makeList(a.numbered)
+        }
+    }
+
+    private fun commit(text: String, attachLeft: Boolean) {
+        val before = textBefore()
+        val lead = if (!attachLeft && before.isNotEmpty() && !before.last().isWhitespace()) " " else ""
+        val s = lead + text
+        ime.onTextInput(s)
+        spans.addLast(s)
+    }
+
+    /** Removes the last committed span if it is still right before the cursor (the app may have edited the text meanwhile). */
+    private fun undoLast(): String? {
+        val s = spans.removeLastOrNull() ?: return null
+        val before = ime.currentInputConnection?.getTextBeforeCursor(s.length, 0) ?: return null
+        if (before.toString() != s) { spans.clear(); return null }
+        repeat(s.codePointCount(0, s.length)) {
+            ime.onCodeInput(KeyCode.DELETE, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false)
+        }
+        return s
+    }
+
+    private fun navigate(code: Int) {
+        spans.clear()
+        ime.onCodeInput(code, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false)
+    }
+
+    private fun makeList(numbered: Boolean) {
+        val s = undoLast() ?: return
+        val items = s.trim().split(Regex(",\\s*|\\s+and\\s+|\\n")).filter { it.isNotBlank() }
+        val list = items.mapIndexed { i, it -> "\n" + (if (numbered) "${i + 1}. " else "- ") + it.trim().replaceFirstChar { c -> c.uppercaseChar() } }.joinToString("")
+        commit(list, attachLeft = true)
+    }
+
+    private fun applySuggestion(s: FuzzyCorrector.Suggestion) {
+        val last = spans.lastOrNull() ?: return
+        if (!last.contains(s.heard)) return
+        undoLast() ?: return
+        commit(last.replace(s.heard, s.candidate), attachLeft = true)
+    }
+
+    /** Debug hook: transcribes a WAV file as if it was spoken. */
+    fun startFromWav(path: String) = start { WavSource(java.io.File(path)) }
+
+    companion object { private const val TAG = "VoiceMode" }
 }

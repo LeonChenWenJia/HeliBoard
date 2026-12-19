@@ -16,3 +16,6 @@
 # ML Kit (clipboard image OCR) instantiates its component registrars by reflection
 -keep class * implements com.google.firebase.components.ComponentRegistrar { <init>(); }
 -keep class * implements com.google.firebase.components.ComponentRegistrar
+
+# sherpa-onnx JNI looks up these Kotlin classes/fields by name
+-keep class com.k2fsa.sherpa.onnx.** { *; }

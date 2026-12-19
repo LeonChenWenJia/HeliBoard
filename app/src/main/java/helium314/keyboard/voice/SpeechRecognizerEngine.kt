@@ -27,7 +27,7 @@ class SpeechRecognizerEngine(private val context: Context) : AsrEngine {
                 first(partialResults)?.let { this@SpeechRecognizerEngine.listener?.onPartial(it) }
             }
             override fun onResults(results: Bundle?) {
-                this@SpeechRecognizerEngine.listener?.onFinal(first(results) ?: "")
+                this@SpeechRecognizerEngine.listener?.run { onFinal(first(results) ?: ""); onEnded() }
             }
             override fun onError(error: Int) {
                 this@SpeechRecognizerEngine.listener?.onError(errorName(error))

@@ -1334,6 +1334,9 @@ New dictionary:
     <string name="voice_mode_processing">Processing…</string>
     <string name="voice_mode_cancel">Cancel</string>
     <string name="voice_mode_done">Done</string>
+    <string name="voice_mode_retry">Retry</string>
+    <string name="voice_model_missing">Voice model not downloaded (Settings > Voice typing), using the system recognizer</string>
+    <string name="settings_screen_voice">Voice typing</string>
     <string name="floating_keep" tools:keep="@string/floating_keep">Floating Keep</string>
     <string name="ctrl" tools:keep="@string/ctrl">Ctrl</string>
     <string name="alt" tools:keep="@string/alt">Alt</string>
