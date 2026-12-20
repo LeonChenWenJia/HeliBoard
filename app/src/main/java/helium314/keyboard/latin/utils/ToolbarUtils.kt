@@ -381,7 +381,7 @@ val defaultFlickCodes: Map<ToolbarKey, Pair<Int?, Int?>> = mapOf(
     COPY to (KeyCode.CLIPBOARD_CUT to KeyCode.CLIPBOARD_PASTE),
     CLIPBOARD to (KeyCode.REDO to KeyCode.UNDO),
     VOICE to (null to KeyCode.OPEN_FLOATING_KEEP),
-    VOICE_NEW to (null to KeyCode.VOICE_INPUT), // flick down: the old system voice input
+    VOICE_NEW to (KeyCode.VOICE_INPUT to KeyCode.VOICE_INPUT_NEW_SHORT), // flick up: the old system voice input, flick down: short voice typing
 )
 
 /** flick up / flick down codes per toolbar key, stored as "KEY,up,down;KEY,up,down" */

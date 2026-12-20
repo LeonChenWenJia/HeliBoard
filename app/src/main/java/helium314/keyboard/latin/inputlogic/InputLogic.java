@@ -852,7 +852,10 @@ public final class InputLogic {
                 mLatinIME.startActivity(new android.content.Intent(mLatinIME, helium314.keyboard.latin.BubbleTrampolineActivity.class).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)); // TEMPORARY: was openFloatingApp
                 break;
             case KeyCode.VOICE_INPUT_NEW:
-                mLatinIME.toggleVoiceMode();
+                mLatinIME.toggleVoiceMode(false);
+                break;
+            case KeyCode.VOICE_INPUT_NEW_SHORT:
+                mLatinIME.toggleVoiceMode(true);
                 break;
             case KeyCode.EMOJI_SEARCH:
                 commitTyped(sv, LastComposedWord.NOT_A_SEPARATOR);

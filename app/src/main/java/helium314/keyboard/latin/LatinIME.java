@@ -1299,9 +1299,9 @@ public class LatinIME extends InputMethodService implements
         }, new android.content.IntentFilter("helium314.keyboard.voice.DEBUG"), androidx.core.content.ContextCompat.RECEIVER_EXPORTED);
     }
 
-    public void toggleVoiceMode() {
+    public void toggleVoiceMode(boolean short_) {
         if (mVoiceMode == null) mVoiceMode = new helium314.keyboard.voice.VoiceModeController(this);
-        mVoiceMode.toggle();
+        mVoiceMode.toggle(short_);
     }
 
     // called by StuffReceiver when an outside app sends the voice input broadcast

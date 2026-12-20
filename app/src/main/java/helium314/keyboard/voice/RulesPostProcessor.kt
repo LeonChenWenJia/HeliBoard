@@ -13,6 +13,7 @@ class RulesPostProcessor(private val addFinalPeriod: Boolean = false) : Transcri
         if (t.any { it.isLetter() } && t == t.uppercase()) t = t.lowercase()
         t = FILLERS.replace(t, " ")
         t = t.replace(Regex("\\s+"), " ").trim()
+        t = CurrencyRules.format(t)
         t = t.replace(Regex("\\bi\\b"), "I")
         // capitalize after sentence ends within the text
         t = Regex("([.!?]\\s+)([a-z])").replace(t) { it.groupValues[1] + it.groupValues[2].uppercase() }
