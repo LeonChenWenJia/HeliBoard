@@ -32,6 +32,7 @@ import helium314.keyboard.settings.screens.SecondaryLayoutScreen
 import helium314.keyboard.settings.screens.SubtypeScreen
 import helium314.keyboard.settings.screens.TextCorrectionScreen
 import helium314.keyboard.settings.screens.ToolbarScreen
+import helium314.keyboard.settings.screens.VoiceDictionaryScreen
 import helium314.keyboard.settings.screens.VoiceSettingsScreen
 import helium314.keyboard.settings.screens.gesturedata.GestureDataScreen
 import helium314.keyboard.settings.screens.gesturedata.ReviewScreen
@@ -96,7 +97,10 @@ fun SettingsNavHost(
             ToolbarScreen(onClickBack = ::goBack)
         }
         composable(SettingsDestination.Voice) {
-            VoiceSettingsScreen(onClickBack = ::goBack)
+            VoiceSettingsScreen(onClickBack = ::goBack, onClickDictionary = { navController.navigate(SettingsDestination.VoiceDictionary) })
+        }
+        composable(SettingsDestination.VoiceDictionary) {
+            VoiceDictionaryScreen(onClickBack = ::goBack)
         }
         composable(SettingsDestination.GestureTyping) {
             GestureTypingScreen(onClickBack = ::goBack)
@@ -156,6 +160,7 @@ object SettingsDestination {
     const val Preferences = "preferences"
     const val Toolbar = "toolbar"
     const val Voice = "voice"
+    const val VoiceDictionary = "voice_dictionary"
     const val GestureTyping = "gesture_typing"
     const val DataGathering = "data_gathering" // remove when data gathering phase is done (end of 2026 latest)
     const val DataReview = "data_review" // remove when data gathering phase is done (end of 2026 latest)

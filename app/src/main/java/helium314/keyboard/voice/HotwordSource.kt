@@ -10,15 +10,27 @@ import helium314.keyboard.latin.permissions.PermissionsUtil
 /** Collects hotwords: the user dictionary (Personal dictionary) and (opt-in, own permission) contact names. */
 object HotwordSource {
     private const val MAX = 200
+    const val SOURCE_DICTIONARY = "user dictionary"
+    const val SOURCE_CONTACTS = "contacts"
     private const val ADDED_FREQUENCY = 250
 
-    fun load(context: Context, prefs: VoicePrefs): List<String> {
-        val result = LinkedHashSet<String>()
+    /** One hotword candidate with where it came from; [locale] and [frequency] are empty for contacts. */
+    data class Entry(val word: String, val source: String, val locale: String, val frequency: String)
+
+    fun load(context: Context, prefs: VoicePrefs): List<String> = candidates(context, prefs).map { it.word }.let(::finalList)
+
+    /** Dedupe, minimum length and cap, as used by the recognizer. */
+    fun finalList(words: List<String>): List<String> =
+        words.map { it.trim() }.filter { it.length >= 3 }.distinctBy { it.lowercase() }.take(MAX)
+
+    /** Every entry of every source [load] uses, before dedupe/length/cap. User dictionary first (most frequent first), then contacts. */
+    fun candidates(context: Context, prefs: VoicePrefs): List<Entry> {
         migrateLegacyCustom(context, prefs)
+        val result = ArrayList<Entry>()
         if (prefs.hotwordsDictionary) runCatching { result.addAll(userDictionary(context)) }
         if (prefs.hotwordsContacts && PermissionsUtil.checkAllPermissionsGranted(context, Manifest.permission.READ_CONTACTS))
-            runCatching { result.addAll(contactNames(context)) }
-        return result.map { it.trim() }.filter { it.length >= 3 }.distinctBy { it.lowercase() }.take(MAX)
+            runCatching { result.addAll(contactNames(context).map { Entry(it, SOURCE_CONTACTS, "", "") }) }
+        return result
     }
 
     /** One-time move of the old voice-only list into the user dictionary; the old pref is cleared once that worked. */
@@ -44,10 +56,11 @@ object HotwordSource {
     }
 
     // most frequent first
-    private fun userDictionary(context: Context): List<String> =
-        context.contentResolver.query(UserDictionary.Words.CONTENT_URI, arrayOf(UserDictionary.Words.WORD), null, null,
+    private fun userDictionary(context: Context): List<Entry> =
+        context.contentResolver.query(UserDictionary.Words.CONTENT_URI,
+            arrayOf(UserDictionary.Words.WORD, UserDictionary.Words.LOCALE, UserDictionary.Words.FREQUENCY), null, null,
             "${UserDictionary.Words.FREQUENCY} DESC")?.use { c ->
-            buildList { while (c.moveToNext() && size < MAX) add(c.getString(0)) }
+            buildList { while (c.moveToNext()) add(Entry(c.getString(0), SOURCE_DICTIONARY, c.getString(1) ?: "", c.getInt(2).toString())) }
         } ?: emptyList()
 
     private fun contactNames(context: Context): List<String> =
