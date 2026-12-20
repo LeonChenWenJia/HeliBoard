@@ -13,7 +13,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -36,13 +38,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.settings.SearchSettingsScreen
-import helium314.keyboard.voice.HotwordSource
-import helium314.keyboard.voice.MalaysianWords
+import helium314.keyboard.voice.CloudPostProcessor
 import helium314.keyboard.voice.ModelManager
 import helium314.keyboard.voice.VoicePrefs
 
 @Composable
-fun VoiceSettingsScreen(onClickBack: () -> Unit) {
+fun VoiceSettingsScreen(onClickBack: () -> Unit, onClickDictionary: () -> Unit) {
     val context = LocalContext.current
     val p = remember { VoicePrefs(context.prefs()) }
     SearchSettingsScreen(onClickBack = onClickBack, title = "Voice typing", settings = emptyList()) {
@@ -64,15 +65,7 @@ fun VoiceSettingsScreen(onClickBack: () -> Unit) {
             Toggle("From contact names (asks for contacts permission)", contacts) {
                 if (it) permission.launch(Manifest.permission.READ_CONTACTS) else { contacts = false; p.hotwordsContacts = false }
             }
-            Text("Add your own words in HeliBoard's Personal dictionary; they are used here too.", style = MaterialTheme.typography.bodySmall)
-            var added by remember { mutableStateOf<Int?>(null) }
-            OutlinedButton(onClick = {
-                added = runCatching { HotwordSource.addToUserDictionary(context, MalaysianWords.ALL) }.getOrElse { -1 }
-            }) { Text("Add Malaysian words (places, food, terms)") }
-            added?.let {
-                Text(if (it < 0) "Could not write to the user dictionary." else "Added $it words, ${MalaysianWords.ALL.size - it} were already there.",
-                    style = MaterialTheme.typography.bodySmall)
-            }
+            OutlinedButton(onClick = onClickDictionary) { Text("Edit user dictionary") }
 
             Header("Commands")
             var commands by remember { mutableStateOf(p.commands) }
@@ -80,8 +73,9 @@ fun VoiceSettingsScreen(onClickBack: () -> Unit) {
                 commands = it; p.commands = it
             }
 
-            Header("Rules")
-            Text("Always applied, whichever post-processing is selected below (first step for Gemini Nano and cloud).", style = MaterialTheme.typography.bodySmall)
+            Header("Deterministic rules")
+            Text("Always applied first, whichever backend is chosen below: removes filler words, fixes capitalization and \"i\", " +
+                "and formats spoken currency (\"twenty ringgit\" becomes RM20).", style = MaterialTheme.typography.bodySmall)
             var period by remember { mutableStateOf(p.finalPeriod) }
             Toggle("Add a period after dictated text", period) { period = it; p.finalPeriod = it }
 
@@ -103,6 +97,25 @@ fun VoiceSettingsScreen(onClickBack: () -> Unit) {
                 Radio("Gemini Nano, on-device via AICore (opt-in)", post == "llm") { post = "llm"; p.postProcessing = "llm" }
                 if (post == "llm") NanoSection()
             }
+
+            Header("System prompt")
+            var showPrompt by remember { mutableStateOf(false) }
+            Column(Modifier.fillMaxWidth().clickable { showPrompt = true }) {
+                Text("View cleanup prompt")
+                Text("Read-only. Used by Gemini Nano and cloud.", style = MaterialTheme.typography.bodySmall)
+            }
+            if (showPrompt) AlertDialog(
+                onDismissRequest = { showPrompt = false },
+                confirmButton = { TextButton(onClick = { showPrompt = false }) { Text("Close") } },
+                title = { Text("Cleanup prompt") },
+                text = {
+                    Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Cloud: sent as the system message; the rules-cleaned transcript segment is the user message.", style = MaterialTheme.typography.bodySmall)
+                        Text("Gemini Nano: one prompt, the same text followed by \"\\n\\nTranscript:\\n\" and the rules-cleaned segment.", style = MaterialTheme.typography.bodySmall)
+                        Text(CloudPostProcessor.PROMPT)
+                    }
+                },
+            )
         }
     }
 }
