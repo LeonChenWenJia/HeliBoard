@@ -64,6 +64,8 @@ class VoiceModeController(private val ime: LatinIME) : AsrEngine.Listener {
         val container = wrapper.parent as? LinearLayout ?: return
         val prefs = VoicePrefs(ime.prefs())
         val hotwords = HotwordSource.load(ime, prefs)
+        segmentRevision = null
+        segmentSnapshot = null
         grammar = TalonGrammar()
         pipeline = VoicePipeline(
             if (hotwords.isEmpty()) null else FuzzyCorrector(hotwords),
@@ -72,8 +74,6 @@ class VoiceModeController(private val ime: LatinIME) : AsrEngine.Listener {
         )
         session++
         spans.clear()
-        segmentRevision = null
-        segmentSnapshot = null
         val v = VoiceModeView(ime, ::cancel, ::retry, ::done)
         v.setStatus(ime.getString(R.string.voice_mode_listening))
         container.addView(v, 0, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
