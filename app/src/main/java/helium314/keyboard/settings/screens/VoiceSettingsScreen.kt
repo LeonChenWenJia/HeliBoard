@@ -22,6 +22,10 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import helium314.keyboard.voice.GeminiNanoPostProcessor
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,6 +36,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.settings.SearchSettingsScreen
+import helium314.keyboard.voice.HotwordSource
+import helium314.keyboard.voice.MalaysianWords
 import helium314.keyboard.voice.ModelManager
 import helium314.keyboard.voice.VoicePrefs
 
@@ -58,9 +64,15 @@ fun VoiceSettingsScreen(onClickBack: () -> Unit) {
             Toggle("From contact names (asks for contacts permission)", contacts) {
                 if (it) permission.launch(Manifest.permission.READ_CONTACTS) else { contacts = false; p.hotwordsContacts = false }
             }
-            var custom by remember { mutableStateOf(p.hotwordsCustom) }
-            OutlinedTextField(custom, { custom = it; p.hotwordsCustom = it }, Modifier.fillMaxWidth(),
-                label = { Text("Your own hotwords, one per line") }, minLines = 3)
+            Text("Add your own words in HeliBoard's Personal dictionary; they are used here too.", style = MaterialTheme.typography.bodySmall)
+            var added by remember { mutableStateOf<Int?>(null) }
+            OutlinedButton(onClick = {
+                added = runCatching { HotwordSource.addToUserDictionary(context, MalaysianWords.ALL) }.getOrElse { -1 }
+            }) { Text("Add Malaysian words (places, food, terms)") }
+            added?.let {
+                Text(if (it < 0) "Could not write to the user dictionary." else "Added $it words, ${MalaysianWords.ALL.size - it} were already there.",
+                    style = MaterialTheme.typography.bodySmall)
+            }
 
             Header("Commands")
             var commands by remember { mutableStateOf(p.commands) }
@@ -84,7 +96,10 @@ fun VoiceSettingsScreen(onClickBack: () -> Unit) {
                 var model by remember { mutableStateOf(p.cloudModel) }
                 OutlinedTextField(model, { model = it; p.cloudModel = it }, Modifier.fillMaxWidth(), label = { Text("Model") }, singleLine = true)
             }
-            Text("Local LLM (llama.cpp): not available in this build.", style = MaterialTheme.typography.bodySmall)
+            if (android.os.Build.VERSION.SDK_INT >= 26) {
+                Radio("Gemini Nano, on-device via AICore (opt-in)", post == "llm") { post = "llm"; p.postProcessing = "llm" }
+                if (post == "llm") NanoSection()
+            }
         }
     }
 }
@@ -113,6 +128,37 @@ private fun ModelSection() {
         }) { Text("Download model") }
         if (installed) OutlinedButton(onClick = { ModelManager.delete(context); installed = false }) { Text("Delete model") }
     }
+}
+
+@Composable
+private fun NanoSection() {
+    val scope = rememberCoroutineScope()
+    var status by remember { mutableStateOf("checking") }
+    var downloaded by remember { mutableStateOf(-1L) }
+    var error by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) { status = GeminiNanoPostProcessor.status() }
+    Text("Runs entirely on this device; nothing is sent anywhere. Only works while the keyboard is showing. " +
+        "If the model is missing or a request takes longer than 3 s, rules-only cleanup is used.", style = MaterialTheme.typography.bodySmall)
+    Text(
+        when {
+            downloaded >= 0 -> "Downloading… ${downloaded / 1_000_000} MB"
+            status == "available" -> "Gemini Nano is ready"
+            status == "downloadable" -> "Gemini Nano is not downloaded yet, use Wi-Fi."
+            status == "downloading" -> "Gemini Nano is downloading (managed by the system)…"
+            status == "checking" -> "Checking Gemini Nano…"
+            status == "unavailable" -> "Gemini Nano is not available on this device."
+            else -> "Gemini Nano check failed: $status"
+        }
+    )
+    error?.let { Text("Download failed: $it", color = MaterialTheme.colorScheme.error) }
+    if (status == "downloadable" && downloaded < 0) Button(onClick = {
+        error = null; downloaded = 0
+        scope.launch {
+            error = GeminiNanoPostProcessor.download { downloaded = it }
+            downloaded = -1
+            status = GeminiNanoPostProcessor.status()
+        }
+    }) { Text("Download Gemini Nano") }
 }
 
 @Composable

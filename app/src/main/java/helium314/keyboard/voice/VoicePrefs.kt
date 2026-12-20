@@ -27,7 +27,7 @@ class VoicePrefs(private val prefs: SharedPreferences) {
     var hotwordsContacts: Boolean
         get() = prefs.getBoolean(HOT_CONTACTS, false)
         set(v) = prefs.edit { putBoolean(HOT_CONTACTS, v) }
-    /** one hotword per line */
+    /** legacy voice-only list (one per line); only read to migrate it into the user dictionary */
     var hotwordsCustom: String
         get() = prefs.getString(HOT_CUSTOM, "")!!
         set(v) = prefs.edit { putString(HOT_CUSTOM, v) }

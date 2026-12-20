@@ -88,7 +88,8 @@ class VoiceModeController(private val ime: LatinIME) : AsrEngine.Listener {
         val rules = RulesPostProcessor(prefs.finalPeriod)
         return when (prefs.postProcessing) {
             "cloud" -> if (prefs.cloudUrl.isBlank()) rules else CloudPostProcessor(prefs.cloudUrl, prefs.cloudKey, prefs.cloudModel, rules)
-            else -> rules // "llm" is not implemented, see VoiceSettingsScreen
+            "llm" -> GeminiNanoPostProcessor(rules)
+            else -> rules
         }
     }
 
