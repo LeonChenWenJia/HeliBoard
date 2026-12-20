@@ -558,7 +558,7 @@ public class KeyboardView extends View {
             }
         }
 
-        // flick hints on the enter key: up = previous field (top right), down = next field (bottom right)
+        // Enter flicks: right = forward (top left), up = previous and down = next field (right).
         if (key.getCode() == Constants.CODE_ENTER && mShowsHints && Settings.getValues().mFlickTyping) {
             paint.setTextSize(key.selectHintTextSize(params) * mHintFontSizeMultiplier);
             paint.setColor(key.selectHintTextColor(params));
@@ -568,6 +568,7 @@ public class KeyboardView extends View {
             final float charH = TypefaceUtils.getReferenceCharHeight(paint);
             final float charW = TypefaceUtils.getReferenceCharWidth(paint);
             final float x = keyWidth - charW * 1.25f;
+            canvas.drawText("→", charW * 1.25f, charH * 1.5f, paint);
             canvas.drawText("↑", x, charH * 1.5f, paint);
             canvas.drawText("↓", x, keyHeight - charH * 0.5f, paint);
         }
