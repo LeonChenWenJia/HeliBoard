@@ -33,6 +33,7 @@ import helium314.keyboard.settings.screens.SubtypeScreen
 import helium314.keyboard.settings.screens.TextCorrectionScreen
 import helium314.keyboard.settings.screens.ToolbarScreen
 import helium314.keyboard.settings.screens.VoiceDictionaryScreen
+import helium314.keyboard.settings.screens.VoiceTutorialScreen
 import helium314.keyboard.settings.screens.VoiceSettingsScreen
 import helium314.keyboard.settings.screens.gesturedata.GestureDataScreen
 import helium314.keyboard.settings.screens.gesturedata.ReviewScreen
@@ -97,7 +98,10 @@ fun SettingsNavHost(
             ToolbarScreen(onClickBack = ::goBack)
         }
         composable(SettingsDestination.Voice) {
-            VoiceSettingsScreen(onClickBack = ::goBack, onClickDictionary = { navController.navigate(SettingsDestination.VoiceDictionary) })
+            VoiceSettingsScreen(onClickBack = ::goBack, onClickDictionary = { navController.navigate(SettingsDestination.VoiceDictionary) }, onClickTutorial = { navController.navigate(SettingsDestination.VoiceTutorial) })
+        }
+        composable(SettingsDestination.VoiceTutorial) {
+            VoiceTutorialScreen(onClickBack = ::goBack)
         }
         composable(SettingsDestination.VoiceDictionary) {
             VoiceDictionaryScreen(onClickBack = ::goBack)
@@ -161,6 +165,7 @@ object SettingsDestination {
     const val Toolbar = "toolbar"
     const val Voice = "voice"
     const val VoiceDictionary = "voice_dictionary"
+    const val VoiceTutorial = "voice_tutorial"
     const val GestureTyping = "gesture_typing"
     const val DataGathering = "data_gathering" // remove when data gathering phase is done (end of 2026 latest)
     const val DataReview = "data_review" // remove when data gathering phase is done (end of 2026 latest)
