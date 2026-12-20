@@ -174,7 +174,8 @@ object KeyCode {
     //const val SELECT_RIGHT =              -10042
     const val TIMESTAMP =                 -10043
     const val OPEN_FLOATING_KEEP =        -10060
-    const val VOICE_INPUT_NEW =           -10061 // in-app voice typing, separate from VOICE_INPUT
+    const val VOICE_INPUT_NEW =           -10061 // in-app voice typing until done/back, separate from VOICE_INPUT
+    const val VOICE_INPUT_NEW_SHORT =     -10062 // in-app voice typing that stops after the user stops talking
     const val CTRL_LEFT =                 -10044
     const val CTRL_RIGHT =                -10045
     const val ALT_LEFT =                  -10046
@@ -211,7 +212,7 @@ object KeyCode {
         ACTION_NEXT, ACTION_PREVIOUS, NOT_SPECIFIED, CLIPBOARD_COPY_ALL, WORD_LEFT, WORD_RIGHT, PAGE_UP,
         PAGE_DOWN, META, TAB, ESCAPE, INSERT, SLEEP, MEDIA_PLAY, MEDIA_PAUSE, MEDIA_PLAY_PAUSE, MEDIA_NEXT,
         MEDIA_PREVIOUS, VOL_UP, VOL_DOWN, MUTE, F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12, BACK,
-        TIMESTAMP, OPEN_FLOATING_KEEP, VOICE_INPUT_NEW, CTRL_LEFT, CTRL_RIGHT, ALT_LEFT, ALT_RIGHT, META_LEFT, META_RIGHT, SEND_INTENT_ONE, SEND_INTENT_TWO,
+        TIMESTAMP, OPEN_FLOATING_KEEP, VOICE_INPUT_NEW, VOICE_INPUT_NEW_SHORT, CTRL_LEFT, CTRL_RIGHT, ALT_LEFT, ALT_RIGHT, META_LEFT, META_RIGHT, SEND_INTENT_ONE, SEND_INTENT_TWO,
         SEND_INTENT_THREE, EMOJI_SEARCH, INLINE_EMOJI_SEARCH_DONE, META_LOCK,
         BACKGROUND_GATHERING, BACKGROUND_GATHERING_TEMP_OFF, DPAD,
         -> this
