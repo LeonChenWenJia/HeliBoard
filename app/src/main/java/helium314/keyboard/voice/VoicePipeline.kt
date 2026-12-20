@@ -27,6 +27,7 @@ class VoicePipeline(
                     }
                 }
                 is VoiceAction.Literal -> { out.add(a); context.append(a.text) }
+                is VoiceAction.ListItem -> { out.add(a); context.append('\n').append(a.marker) }
                 else -> out.add(a)
             }
         }

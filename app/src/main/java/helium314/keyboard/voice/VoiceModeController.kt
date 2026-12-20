@@ -66,6 +66,7 @@ class VoiceModeController(private val ime: LatinIME) : AsrEngine.Listener {
         )
         session++
         spans.clear()
+        noSpaceNext = false
         val v = VoiceModeView(ime, ::cancel, ::retry, ::done)
         v.setStatus(ime.getString(R.string.voice_mode_listening))
         wrapper.addView(v, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
@@ -173,7 +174,13 @@ class VoiceModeController(private val ime: LatinIME) : AsrEngine.Listener {
     private fun execute(a: VoiceAction) {
         when (a) {
             is VoiceAction.Text -> commit(a.text, attachLeft = false)
-            is VoiceAction.Literal -> commit(a.text, a.attachLeft)
+            is VoiceAction.Literal -> commit(a.text, a.attachLeft, a.attachRight)
+            is VoiceAction.ListItem -> {
+                val before = textBefore()
+                commit((if (before.isEmpty() || before.endsWith("\n")) "" else "\n") + a.marker, attachLeft = true)
+            }
+            VoiceAction.Indent -> editLineStart(indent = true)
+            VoiceAction.Unindent -> editLineStart(indent = false)
             VoiceAction.Undo -> undoLast()
             VoiceAction.DeleteLastWord -> { spans.clear(); ime.onCodeInput(KeyCode.DELETE_WORD, Constants.NOT_A_COORDINATE, Constants.NOT_A_COORDINATE, false) }
             VoiceAction.GoToStart -> navigate(KeyCode.MOVE_START_OF_PAGE)
@@ -182,12 +189,43 @@ class VoiceModeController(private val ime: LatinIME) : AsrEngine.Listener {
         }
     }
 
-    private fun commit(text: String, attachLeft: Boolean) {
+    /** The previous literal wants the next text attached to it (hyphen, open quote, ...). */
+    private var noSpaceNext = false
+
+    private fun commit(text: String, attachLeft: Boolean, attachRight: Boolean = false) {
         val before = textBefore()
-        val lead = if (!attachLeft && before.isNotEmpty() && !before.last().isWhitespace()) " " else ""
+        val lead = if (!attachLeft && !noSpaceNext && before.isNotEmpty() && !before.last().isWhitespace()) " " else ""
         val s = lead + text
         ime.onTextInput(s)
         spans.addLast(s)
+        noSpaceNext = attachRight
+    }
+
+    /** Indent inserts a Tab at the start of the current line, unindent removes one Tab (or up to 4 spaces) there. */
+    private fun editLineStart(indent: Boolean) {
+        spans.clear()
+        val ic = ime.currentInputConnection ?: return
+        val ext = ic.getExtractedText(android.view.inputmethod.ExtractedTextRequest(), 0) ?: return
+        if (ext.selectionStart != ext.selectionEnd) return
+        val text = ext.text.toString()
+        val cursor = ext.selectionStart
+        val lineStart = text.lastIndexOf('\n', cursor - 1) + 1
+        val abs = ext.startOffset + lineStart
+        ic.beginBatchEdit()
+        if (indent) {
+            ic.setSelection(abs, abs)
+            ic.commitText("\t", 1)
+            ic.setSelection(ext.startOffset + cursor + 1, ext.startOffset + cursor + 1)
+        } else {
+            val n = if (text.startsWith("\t", lineStart)) 1 else text.drop(lineStart).take(4).takeWhile { it == ' ' }.length
+            if (n > 0) {
+                ic.setSelection(abs, abs + n)
+                ic.commitText("", 1)
+                val c = ext.startOffset + maxOf(cursor - n, lineStart)
+                ic.setSelection(c, c)
+            }
+        }
+        ic.endBatchEdit()
     }
 
     /** Removes the last committed span if it is still right before the cursor (the app may have edited the text meanwhile). */

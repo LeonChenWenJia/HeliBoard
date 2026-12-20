@@ -35,7 +35,11 @@ sealed interface VoiceAction {
     /** Dictated text; goes through post-processing before it is committed. */
     data class Text(val text: String) : VoiceAction
     /** Text inserted as is (spoken punctuation, line breaks, list markers). [attachLeft] removes the space before it. */
-    data class Literal(val text: String, val attachLeft: Boolean = true) : VoiceAction
+    data class Literal(val text: String, val attachLeft: Boolean = true, val attachRight: Boolean = false) : VoiceAction
+    /** List marker ("1. ", "- "); starts a new line unless already at one. */
+    data class ListItem(val marker: String) : VoiceAction
+    object Indent : VoiceAction
+    object Unindent : VoiceAction
     /** Remove the last committed voice span. */
     object Undo : VoiceAction
     object DeleteLastWord : VoiceAction
