@@ -130,4 +130,15 @@ class SentencePieceTest {
         val bytes = piece("ab", java.lang.Float.floatToIntBits(1.0f)) + piece("c", java.lang.Float.floatToIntBits(-2.0f))
         assertEquals("ab\t1.0\nc\t-2.0\n", SentencePiece.vocabFromModel(bytes))
     }
+
+    @Test fun `skips length delimited fields after the pieces`() {
+        fun piece(p: String, score: Int): ByteArray {
+            val body = byteArrayOf(0x0a, p.length.toByte()) + p.toByteArray() +
+                byteArrayOf(0x15, score.toByte(), (score shr 8).toByte(), (score shr 16).toByte(), (score shr 24).toByte())
+            return byteArrayOf(0x0a, body.size.toByte()) + body
+        }
+        val trainerSpec = byteArrayOf(0x12, 3, 1, 2, 3) // field 2, length delimited, as in a real bpe.model
+        val bytes = piece("ab", java.lang.Float.floatToIntBits(1.0f)) + trainerSpec + byteArrayOf(0x1a, 1, 9)
+        assertEquals("ab\t1.0\n", SentencePiece.vocabFromModel(bytes))
+    }
 }
