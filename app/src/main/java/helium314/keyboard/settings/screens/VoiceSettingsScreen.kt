@@ -22,6 +22,10 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import helium314.keyboard.voice.GeminiNanoPostProcessor
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -84,7 +88,10 @@ fun VoiceSettingsScreen(onClickBack: () -> Unit) {
                 var model by remember { mutableStateOf(p.cloudModel) }
                 OutlinedTextField(model, { model = it; p.cloudModel = it }, Modifier.fillMaxWidth(), label = { Text("Model") }, singleLine = true)
             }
-            Text("Local LLM (llama.cpp): not available in this build.", style = MaterialTheme.typography.bodySmall)
+            if (android.os.Build.VERSION.SDK_INT >= 26) {
+                Radio("Gemini Nano, on-device via AICore (opt-in)", post == "llm") { post = "llm"; p.postProcessing = "llm" }
+                if (post == "llm") NanoSection()
+            }
         }
     }
 }
@@ -113,6 +120,37 @@ private fun ModelSection() {
         }) { Text("Download model") }
         if (installed) OutlinedButton(onClick = { ModelManager.delete(context); installed = false }) { Text("Delete model") }
     }
+}
+
+@Composable
+private fun NanoSection() {
+    val scope = rememberCoroutineScope()
+    var status by remember { mutableStateOf("checking") }
+    var downloaded by remember { mutableStateOf(-1L) }
+    var error by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) { status = GeminiNanoPostProcessor.status() }
+    Text("Runs entirely on this device; nothing is sent anywhere. Only works while the keyboard is showing. " +
+        "If the model is missing or a request takes longer than 3 s, rules-only cleanup is used.", style = MaterialTheme.typography.bodySmall)
+    Text(
+        when {
+            downloaded >= 0 -> "Downloading… ${downloaded / 1_000_000} MB"
+            status == "available" -> "Gemini Nano is ready"
+            status == "downloadable" -> "Gemini Nano is not downloaded yet, use Wi-Fi."
+            status == "downloading" -> "Gemini Nano is downloading (managed by the system)…"
+            status == "checking" -> "Checking Gemini Nano…"
+            status == "unavailable" -> "Gemini Nano is not available on this device."
+            else -> "Gemini Nano check failed: $status"
+        }
+    )
+    error?.let { Text("Download failed: $it", color = MaterialTheme.colorScheme.error) }
+    if (status == "downloadable" && downloaded < 0) Button(onClick = {
+        error = null; downloaded = 0
+        scope.launch {
+            error = GeminiNanoPostProcessor.download { downloaded = it }
+            downloaded = -1
+            status = GeminiNanoPostProcessor.status()
+        }
+    }) { Text("Download Gemini Nano") }
 }
 
 @Composable
