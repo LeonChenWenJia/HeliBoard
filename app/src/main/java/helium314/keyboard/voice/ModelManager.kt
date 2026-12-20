@@ -95,7 +95,8 @@ object SentencePiece {
             var shift = 0; var r = 0L
             while (true) { val b = bytes[pos++].toInt(); r = r or ((b and 0x7f).toLong() shl shift); if (b and 0x80 == 0) return r; shift += 7 }
         }
-        fun skip(wire: Int) { when (wire) { 0 -> varint(); 1 -> pos += 8; 2 -> pos += varint().toInt(); 5 -> pos += 4; else -> error("wire $wire") } }
+        fun skip(wire: Int) { when (wire) { 0 -> varint(); 1 -> pos += 8; 2 -> { val l = varint().toInt(); pos += l }; // not "pos += varint()": pos would be read before varint() advances it
+                 5 -> pos += 4; else -> error("wire $wire") } }
         while (pos < bytes.size) {
             val tag = varint().toInt()
             if (tag shr 3 == 1 && tag and 7 == 2) { // pieces

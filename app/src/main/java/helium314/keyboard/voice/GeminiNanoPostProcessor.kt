@@ -2,6 +2,7 @@
 package helium314.keyboard.voice
 
 import android.util.Log
+import helium314.keyboard.latin.BuildConfig
 import com.google.mlkit.genai.common.DownloadStatus
 import com.google.mlkit.genai.common.FeatureStatus
 import com.google.mlkit.genai.prompt.Generation
@@ -19,10 +20,15 @@ class GeminiNanoPostProcessor(
     private val timeoutMs: Long = 3000,
 ) : TranscriptPostProcessor {
     override fun process(text: String, textBeforeCursor: CharSequence): String {
+        val t0 = System.nanoTime()
         val rules = fallback.process(text, textBeforeCursor)
+        val rulesMs = (System.nanoTime() - t0) / 1_000_000
         if (android.os.Build.VERSION.SDK_INT < 26) return rules
         return try {
-            runBlocking { withTimeout(timeoutMs) { generate(rules) } }?.takeIf { it.isNotBlank() } ?: rules
+            val t1 = System.nanoTime()
+            val out = runBlocking { withTimeout(timeoutMs) { generate(rules) } }?.takeIf { it.isNotBlank() } ?: rules
+            if (BuildConfig.DEBUG) Log.i(TAG, "compare\nRAW  : $text\nRULES: $rules (${rulesMs} ms)\nNANO : $out (${(System.nanoTime() - t1) / 1_000_000} ms)")
+            out
         } catch (e: Throwable) {
             Log.w(TAG, "gemini nano cleanup failed, using rules: $e")
             rules
