@@ -967,6 +967,8 @@ public class LatinIME extends InputMethodService implements
     public void onUpdateSelection(int oldSelStart, int oldSelEnd, int newSelStart, int newSelEnd,
                                   int composingSpanStart, int composingSpanEnd) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, composingSpanStart, composingSpanEnd);
+        if (mVoiceMode != null && (oldSelStart != newSelStart || oldSelEnd != newSelEnd))
+            mVoiceMode.selectionChanged(newSelStart, newSelEnd);
         if (DebugFlags.DEBUG_ENABLED) {
             Log.i(TAG, "onUpdateSelection: oss=" + oldSelStart + ", ose=" + oldSelEnd
                     + ", nss=" + newSelStart + ", nse=" + newSelEnd
@@ -1304,6 +1306,10 @@ public class LatinIME extends InputMethodService implements
         mVoiceMode.toggle(short_);
     }
 
+    public void voiceEditorChanged() {
+        if (mVoiceMode != null) mVoiceMode.editorChanged();
+    }
+
     // called by StuffReceiver when an outside app sends the voice input broadcast
     public void startVoiceInput() {
         mRichImm.switchToShortcutIme(this);
@@ -1311,6 +1317,7 @@ public class LatinIME extends InputMethodService implements
 
     public void onTextInput(@Nullable String rawText) {
         if (rawText == null) return;
+        voiceEditorChanged();
         // TODO: have the keyboard pass the correct key code when we need it.
         Event event = Event.createSoftwareTextEvent(rawText, KeyCode.MULTIPLE_CODE_POINTS, null);
         InputTransaction completeInputTransaction = mInputLogic.onTextInput(mSettings.getCurrent(),

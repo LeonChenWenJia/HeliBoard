@@ -78,6 +78,7 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
     }
 
     override fun onKeyDown(keyCode: Int, keyEvent: KeyEvent): Boolean {
+        latinIME.voiceEditorChanged()
         emojiAltPhysicalKeyDetector.onKeyDown(keyEvent)
         if (!settings.current.mEnableHardwareKeyboard)
             return false
@@ -104,6 +105,8 @@ class KeyboardActionListenerImpl(private val latinIME: LatinIME, private val inp
     }
 
     override fun onCodeInput(primaryCode: Int, x: Int, y: Int, isKeyRepeat: Boolean) {
+        if (primaryCode != KeyCode.VOICE_INPUT_NEW && primaryCode != KeyCode.VOICE_INPUT_NEW_SHORT)
+            latinIME.voiceEditorChanged()
         when (primaryCode) {
             KeyCode.TOGGLE_AUTOCORRECT -> return settings.toggleAutoCorrect()
             KeyCode.TOGGLE_INCOGNITO_MODE -> {
