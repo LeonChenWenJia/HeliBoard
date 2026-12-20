@@ -38,15 +38,19 @@ class VoiceModeController(private val ime: LatinIME) : AsrEngine.Listener {
     private var session = 0
     private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
 
+    /** Short: stops after the first utterance. Otherwise runs until done or back. */
+    private var short = false
+
     /** Tapping the key while voice mode is active finishes the utterance. */
-    fun toggle() = when (state) {
-        State.IDLE -> start()
+    fun toggle(short: Boolean) = when (state) {
+        State.IDLE -> start(short)
         State.LISTENING -> done()
         State.PROCESSING -> {}
     }
 
-    fun start(sourceOverride: (() -> PcmSource)? = null) {
+    fun start(short: Boolean, sourceOverride: (() -> PcmSource)? = null) {
         if (state != State.IDLE) return
+        this.short = short
         if (sourceOverride == null && !PermissionsUtil.checkAllPermissionsGranted(ime, Manifest.permission.RECORD_AUDIO)) {
             ime.startActivity(Intent(ime, VoicePermissionActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             return
@@ -105,8 +109,9 @@ class VoiceModeController(private val ime: LatinIME) : AsrEngine.Listener {
 
     fun retry() {
         if (state == State.IDLE) return
+        val s = short
         cancel()
-        start()
+        start(s)
     }
 
     /** Release everything, e.g. when the input view goes away. */
@@ -123,6 +128,7 @@ class VoiceModeController(private val ime: LatinIME) : AsrEngine.Listener {
     }
 
     override fun onFinal(text: String) {
+        if (short && text.isNotBlank()) mainHandler.post { done() }
         val my = session
         val p = pipeline ?: return
         val before = textBefore()
@@ -137,13 +143,25 @@ class VoiceModeController(private val ime: LatinIME) : AsrEngine.Listener {
         }
     }
 
+    private fun restartEngine() {
+        val prefs = VoicePrefs(ime.prefs())
+        engine?.destroy()
+        val e = createEngine(prefs, HotwordSource.load(ime, prefs), null)
+        engine = e
+        e.start(this)
+    }
+
     override fun onError(message: String) {
+        Log.i(TAG, "engine error: $message (short=$short, state=$state)")
+        if (!short && state == State.LISTENING && message == SpeechRecognizerEngine.NO_MATCH) { restartEngine(); return }
         Toast.makeText(ime, message, Toast.LENGTH_SHORT).show()
         session++
         finish()
     }
 
     override fun onEnded() {
+        Log.i(TAG, "engine ended (short=$short, state=$state)")
+        if (!short && state == State.LISTENING && engine is SpeechRecognizerEngine) { restartEngine(); return }
         val my = session
         // queue behind segments still being post-processed
         worker.execute { mainHandler.post { if (my == session) finish() } }
@@ -202,7 +220,7 @@ class VoiceModeController(private val ime: LatinIME) : AsrEngine.Listener {
     }
 
     /** Debug hook: transcribes a WAV file as if it was spoken. */
-    fun startFromWav(path: String) = start { WavSource(java.io.File(path)) }
+    fun startFromWav(path: String) = start(false) { WavSource(java.io.File(path)) }
 
     companion object { private const val TAG = "VoiceMode" }
 }

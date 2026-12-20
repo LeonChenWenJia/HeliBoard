@@ -63,11 +63,13 @@ class SpeechRecognizerEngine(private val context: Context) : AsrEngine {
     private fun first(b: Bundle?) = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
 
     private fun errorName(e: Int) = when (e) {
-        SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "Didn't catch that"
+        SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> NO_MATCH
         SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Microphone permission missing"
         SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "Network error"
         SpeechRecognizer.ERROR_AUDIO -> "Audio error"
         SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "Recognizer busy"
         else -> "Speech recognition error ($e)"
     }
+
+    companion object { const val NO_MATCH = "Didn't catch that" }
 }
