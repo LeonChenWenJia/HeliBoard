@@ -36,6 +36,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import helium314.keyboard.latin.utils.prefs
 import helium314.keyboard.settings.SearchSettingsScreen
+import helium314.keyboard.voice.HotwordSource
+import helium314.keyboard.voice.MalaysianWords
 import helium314.keyboard.voice.ModelManager
 import helium314.keyboard.voice.VoicePrefs
 
@@ -62,9 +64,15 @@ fun VoiceSettingsScreen(onClickBack: () -> Unit) {
             Toggle("From contact names (asks for contacts permission)", contacts) {
                 if (it) permission.launch(Manifest.permission.READ_CONTACTS) else { contacts = false; p.hotwordsContacts = false }
             }
-            var custom by remember { mutableStateOf(p.hotwordsCustom) }
-            OutlinedTextField(custom, { custom = it; p.hotwordsCustom = it }, Modifier.fillMaxWidth(),
-                label = { Text("Your own hotwords, one per line") }, minLines = 3)
+            Text("Add your own words in HeliBoard's Personal dictionary; they are used here too.", style = MaterialTheme.typography.bodySmall)
+            var added by remember { mutableStateOf<Int?>(null) }
+            OutlinedButton(onClick = {
+                added = runCatching { HotwordSource.addToUserDictionary(context, MalaysianWords.ALL) }.getOrElse { -1 }
+            }) { Text("Add Malaysian words (places, food, terms)") }
+            added?.let {
+                Text(if (it < 0) "Could not write to the user dictionary." else "Added $it words, ${MalaysianWords.ALL.size - it} were already there.",
+                    style = MaterialTheme.typography.bodySmall)
+            }
 
             Header("Commands")
             var commands by remember { mutableStateOf(p.commands) }
