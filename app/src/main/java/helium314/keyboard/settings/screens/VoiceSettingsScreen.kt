@@ -80,11 +80,14 @@ fun VoiceSettingsScreen(onClickBack: () -> Unit) {
                 commands = it; p.commands = it
             }
 
+            Header("Rules")
+            Text("Always applied, whichever post-processing is selected below (first step for Gemini Nano and cloud).", style = MaterialTheme.typography.bodySmall)
+            var period by remember { mutableStateOf(p.finalPeriod) }
+            Toggle("Add a period after dictated text", period) { period = it; p.finalPeriod = it }
+
             Header("Post-processing")
             var post by remember { mutableStateOf(p.postProcessing) }
             Radio("Rules only (default, offline)", post == "rules") { post = "rules"; p.postProcessing = "rules" }
-            var period by remember { mutableStateOf(p.finalPeriod) }
-            Toggle("Add a period after dictated text", period) { period = it; p.finalPeriod = it }
             Radio("Cloud, OpenAI-compatible endpoint (opt-in)", post == "cloud") { post = "cloud"; p.postProcessing = "cloud" }
             if (post == "cloud") {
                 Text("Privacy: each dictated text segment is sent to the endpoint you enter below, together with your key. Nothing is sent when this is off. " +
