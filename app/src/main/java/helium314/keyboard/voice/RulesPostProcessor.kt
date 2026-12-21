@@ -18,13 +18,15 @@ class RulesPostProcessor(private val addFinalPeriod: Boolean = false) : Transcri
         // capitalize after sentence ends within the text
         t = Regex("([.!?]\\s+)([a-z])").replace(t) { it.groupValues[1] + it.groupValues[2].uppercase() }
         val before = textBeforeCursor.trimEnd()
-        val sentenceStart = before.isEmpty() || before.last() in ".!?" || textBeforeCursor.endsWith("\n")
+        val sentenceStart = before.isEmpty() || before.last() in ".!?" || textBeforeCursor.endsWith("\n") ||
+            LIST_MARKER.containsMatchIn(textBeforeCursor)
         if (sentenceStart) t = t.replaceFirstChar { it.uppercaseChar() }
         if (addFinalPeriod && t.last().isLetterOrDigit()) t += "."
         return t
     }
 
     companion object {
+        private val LIST_MARKER = Regex("(^|\\n)(\\d+\\.|-) $")
         private val FILLERS = Regex("\\b(um+|uh+|erm|er|hmm+)\\b[,.]?", RegexOption.IGNORE_CASE)
     }
 }

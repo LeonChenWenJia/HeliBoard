@@ -135,11 +135,11 @@ class TalonGrammarTest {
         assertEquals(listOf(VoiceAction.GoToStart, VoiceAction.GoToEnd), g.parse("go to start go to the end"))
 
     @Test fun `numbered list counter`() = assertEquals(
-        listOf(VoiceAction.Literal("\n1. "), text("eggs"), VoiceAction.Literal("\n2. "), text("milk")),
+        listOf(VoiceAction.ListItem("1. "), text("eggs"), VoiceAction.ListItem("2. "), text("milk")),
         g.parse("start numbered list eggs next number milk"))
 
     @Test fun `bullets`() =
-        assertEquals(listOf(VoiceAction.Literal("\n- "), text("one")), g.parse("bullet one"))
+        assertEquals(listOf(VoiceAction.ListItem("- "), text("one")), g.parse("bullet one"))
 
     @Test fun `make list`() =
         assertEquals(listOf(VoiceAction.MakeList(true), VoiceAction.MakeList(false)), g.parse("make that a numbered list make that a bullet list"))
