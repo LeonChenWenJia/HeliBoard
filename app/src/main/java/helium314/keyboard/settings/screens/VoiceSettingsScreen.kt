@@ -43,12 +43,13 @@ import helium314.keyboard.voice.ModelManager
 import helium314.keyboard.voice.VoicePrefs
 
 @Composable
-fun VoiceSettingsScreen(onClickBack: () -> Unit, onClickDictionary: () -> Unit) {
+fun VoiceSettingsScreen(onClickBack: () -> Unit, onClickDictionary: () -> Unit, onClickTutorial: () -> Unit) {
     val context = LocalContext.current
     val p = remember { VoicePrefs(context.prefs()) }
     SearchSettingsScreen(onClickBack = onClickBack, title = "Voice typing", settings = emptyList()) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             var engine by remember { mutableStateOf(p.engine) }
+            OutlinedButton(onClick = onClickTutorial) { Text("Voice typing tutorial") }
             Header("Engine")
             Radio("On-device (sherpa-onnx streaming zipformer, English)", engine == "sherpa") { engine = "sherpa"; p.engine = "sherpa" }
             Radio("System speech recognizer", engine == "system") { engine = "system"; p.engine = "system" }
