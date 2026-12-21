@@ -1,12 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package helium314.keyboard.voice
 
-import android.animation.ObjectAnimator
 import android.content.Context
 import android.view.Gravity
 import android.widget.Button
-import android.widget.FrameLayout
-import android.widget.ImageView
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
 import helium314.keyboard.latin.R
@@ -14,70 +12,54 @@ import helium314.keyboard.latin.common.ColorType
 import helium314.keyboard.latin.common.Colors
 import helium314.keyboard.latin.settings.Settings
 
-/**
- * Overlay on top of the keyboard area: pulsing mic, status / live partial transcript, tap-to-fix suggestions,
- * and cancel / retry / done buttons.
- */
-class VoiceModeView(context: Context, onCancel: () -> Unit, onRetry: () -> Unit, onDone: () -> Unit) : FrameLayout(context) {
+/** Compact voice status and corrections above the keyboard toolbar. */
+class VoiceModeView(context: Context, onCancel: () -> Unit, onRetry: () -> Unit, onDone: () -> Unit) : LinearLayout(context) {
     private val colors: Colors = Settings.getValues().mColors
-    private val mic = ImageView(context).apply { setImageResource(R.drawable.ic_voice_new) }
-    private val text = TextView(context).apply {
-        textSize = 18f
-        gravity = Gravity.CENTER
-        setPadding(32, 8, 32, 8)
-        minLines = 2
+    private val status = TextView(context).apply {
+        textSize = 14f
+        maxLines = 2
+        setPadding(12, 4, 12, 4)
     }
-    private val suggestions = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-    private val pulse = ObjectAnimator.ofFloat(mic, ALPHA, 1f, 0.3f).apply {
-        duration = 700; repeatCount = ObjectAnimator.INFINITE; repeatMode = ObjectAnimator.REVERSE
-    }
+    private val suggestions = LinearLayout(context).apply { orientation = HORIZONTAL }
 
     init {
-        isClickable = true // swallow touches meant for the keyboard underneath
+        orientation = VERTICAL
         colors.setBackground(this, ColorType.MAIN_BACKGROUND)
-        colors.setColor(mic, ColorType.ACTION_KEY_BACKGROUND)
-        text.setTextColor(colors.get(ColorType.KEY_TEXT))
-        val buttons = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            addView(themedButton().apply { setText(R.string.voice_mode_cancel); setOnClickListener { onCancel() } })
-            addView(themedButton().apply { setText(R.string.voice_mode_retry); setOnClickListener { onRetry() } })
-            addView(themedButton().apply { setText(R.string.voice_mode_done); setOnClickListener { onDone() } })
-        }
-        val dp = resources.displayMetrics.density
+        status.setTextColor(colors.get(ColorType.KEY_TEXT))
         addView(LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            addView(mic, LinearLayout.LayoutParams((40 * dp).toInt(), (40 * dp).toInt()))
-            addView(text, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+            gravity = Gravity.CENTER_VERTICAL
+            addView(status, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+            addView(button(R.string.voice_mode_cancel, onCancel))
+            addView(button(R.string.voice_mode_retry, onRetry))
+            addView(button(R.string.voice_mode_done, onDone))
+        })
+        addView(HorizontalScrollView(context).apply {
+            isHorizontalScrollBarEnabled = false
             addView(suggestions)
-            addView(buttons)
-        }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-        minimumHeight = (200 * dp).toInt()
-        pulse.start()
+        })
     }
 
-    private fun themedButton() = Button(context).apply {
+    private fun button(label: Int, action: () -> Unit) = Button(context).apply {
+        setText(label)
+        isAllCaps = false
+        minWidth = 0
+        minimumWidth = 0
+        minHeight = 0
+        minimumHeight = 0
         colors.setBackground(this, ColorType.FUNCTIONAL_KEY_BACKGROUND)
         setTextColor(colors.get(ColorType.FUNCTIONAL_KEY_TEXT))
+        setOnClickListener { action() }
     }
 
-    fun setStatus(s: CharSequence) { text.text = s }
-
-    fun setListening(listening: Boolean) {
-        if (listening) pulse.start() else { pulse.cancel(); mic.alpha = 0.3f }
-    }
+    fun setStatus(s: CharSequence) { status.text = s }
+    fun setListening(listening: Boolean) { isActivated = listening }
 
     fun setSuggestions(list: List<FuzzyCorrector.Suggestion>, onPick: (FuzzyCorrector.Suggestion) -> Unit) {
         suggestions.removeAllViews()
         list.take(3).forEach { s ->
-            suggestions.addView(themedButton().apply {
+            suggestions.addView(button(R.string.voice_mode_retry) { onPick(s); suggestions.removeAllViews() }.apply {
                 text = "${s.heard} → ${s.candidate}"
-                isAllCaps = false
-                setOnClickListener { onPick(s); suggestions.removeView(this) }
             })
         }
     }
-
-    override fun onDetachedFromWindow() { pulse.cancel(); super.onDetachedFromWindow() }
 }

@@ -5,7 +5,7 @@ import android.Manifest
 import android.content.Intent
 import android.util.Log
 import android.view.ViewGroup
-import android.widget.FrameLayout
+import android.widget.LinearLayout
 import android.widget.Toast
 import helium314.keyboard.keyboard.KeyboardSwitcher
 import helium314.keyboard.keyboard.internal.keyboard_parser.floris.KeyCode
@@ -36,6 +36,11 @@ class VoiceModeController(private val ime: LatinIME) : AsrEngine.Listener {
     /** exact strings committed in this session, newest last; session-scoped undo */
     private val spans = ArrayDeque<String>()
     private var session = 0
+    private var editorRevision = 0
+    private var applyingVoice = false
+    private var voiceSelection: Pair<Int, Int>? = null
+    private var segmentRevision: Int? = null
+    private var segmentSnapshot: EditorSnapshot? = null
     private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
 
     /** Short: stops after the first utterance. Otherwise runs until done or back. */
@@ -56,8 +61,11 @@ class VoiceModeController(private val ime: LatinIME) : AsrEngine.Listener {
             return
         }
         val wrapper = KeyboardSwitcher.getInstance().wrapperView ?: return
+        val container = wrapper.parent as? LinearLayout ?: return
         val prefs = VoicePrefs(ime.prefs())
         val hotwords = HotwordSource.load(ime, prefs)
+        segmentRevision = null
+        segmentSnapshot = null
         grammar = TalonGrammar()
         pipeline = VoicePipeline(
             if (hotwords.isEmpty()) null else FuzzyCorrector(hotwords),
@@ -69,7 +77,7 @@ class VoiceModeController(private val ime: LatinIME) : AsrEngine.Listener {
         noSpaceNext = false
         val v = VoiceModeView(ime, ::cancel, ::retry, ::done)
         v.setStatus(ime.getString(R.string.voice_mode_listening))
-        wrapper.addView(v, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        container.addView(v, 0, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         view = v
         state = State.LISTENING
         val e = createEngine(prefs, hotwords, sourceOverride)
@@ -126,7 +134,13 @@ class VoiceModeController(private val ime: LatinIME) : AsrEngine.Listener {
     }
 
     override fun onPartial(text: String) {
-        if (state == State.LISTENING) view?.setStatus(text)
+        if (state == State.LISTENING) {
+            if (segmentRevision == null) {
+                segmentRevision = editorRevision
+                segmentSnapshot = editorSnapshot()
+            }
+            view?.setStatus("${ime.getString(R.string.voice_mode_listening)} $text")
+        }
     }
 
     override fun onFinal(text: String) {
@@ -134,13 +148,24 @@ class VoiceModeController(private val ime: LatinIME) : AsrEngine.Listener {
         val my = session
         val p = pipeline ?: return
         val before = textBefore()
+        val revision = segmentRevision ?: editorRevision
+        val snapshot = if (segmentRevision != null) segmentSnapshot else editorSnapshot()
+        segmentRevision = null
+        segmentSnapshot = null
         worker.execute {
             val out = runCatching { p.run(text, before) }.getOrElse { Log.e(TAG, "pipeline failed", it); null } ?: return@execute
-            view?.post {
+            mainHandler.post {
                 if (my != session) return@post
-                out.actions.forEach(::execute)
+                val commandsSafe = revision == editorRevision && snapshot != null && snapshot == editorSnapshot()
+                applyingVoice = true
+                try {
+                    safeVoiceActions(out.actions, commandsSafe).forEach(::execute)
+                } finally {
+                    voiceSelection = editorSnapshot()?.let { it.start to it.end }
+                    applyingVoice = false
+                }
                 view?.setSuggestions(out.suggestions, ::applySuggestion)
-                if (state == State.LISTENING) view?.setStatus("")
+                if (state == State.LISTENING) view?.setStatus(ime.getString(R.string.voice_mode_listening))
             }
         }
     }
@@ -170,6 +195,30 @@ class VoiceModeController(private val ime: LatinIME) : AsrEngine.Listener {
     }
 
     private fun textBefore(): CharSequence = ime.currentInputConnection?.getTextBeforeCursor(64, 0) ?: ""
+
+    private data class EditorSnapshot(val text: String, val start: Int, val end: Int)
+
+    private fun editorSnapshot(): EditorSnapshot? {
+        val extracted = ime.currentInputConnection?.getExtractedText(android.view.inputmethod.ExtractedTextRequest(), 0) ?: return null
+        return EditorSnapshot(extracted.text?.toString() ?: return null, extracted.selectionStart, extracted.selectionEnd)
+    }
+
+    /** Called for manual input and selection changes, invalidating pending editor commands and undo. */
+    fun editorChanged() {
+        if (state == State.IDLE || applyingVoice) return
+        editorRevision++
+        spans.clear()
+        view?.setSuggestions(emptyList(), ::applySuggestion)
+    }
+
+    fun selectionChanged(start: Int, end: Int) {
+        if (voiceSelection == (start to end)) {
+            voiceSelection = null
+            return
+        }
+        voiceSelection = null
+        editorChanged()
+    }
 
     private fun execute(a: VoiceAction) {
         when (a) {
@@ -230,6 +279,8 @@ class VoiceModeController(private val ime: LatinIME) : AsrEngine.Listener {
 
     /** Removes the last committed span if it is still right before the cursor (the app may have edited the text meanwhile). */
     private fun undoLast(): String? {
+        val snapshot = editorSnapshot() ?: return null
+        if (snapshot.start != snapshot.end) return null
         val s = spans.removeLastOrNull() ?: return null
         val before = ime.currentInputConnection?.getTextBeforeCursor(s.length, 0) ?: return null
         if (before.toString() != s) { spans.clear(); return null }
@@ -254,8 +305,14 @@ class VoiceModeController(private val ime: LatinIME) : AsrEngine.Listener {
     private fun applySuggestion(s: FuzzyCorrector.Suggestion) {
         val last = spans.lastOrNull() ?: return
         if (!last.contains(s.heard)) return
-        undoLast() ?: return
-        commit(last.replace(s.heard, s.candidate), attachLeft = true)
+        applyingVoice = true
+        try {
+            undoLast() ?: return
+            commit(last.replace(s.heard, s.candidate), attachLeft = true)
+        } finally {
+            voiceSelection = editorSnapshot()?.let { it.start to it.end }
+            applyingVoice = false
+        }
     }
 
     /** Debug hook: transcribes a WAV file as if it was spoken. */
@@ -263,3 +320,7 @@ class VoiceModeController(private val ime: LatinIME) : AsrEngine.Listener {
 
     companion object { private const val TAG = "VoiceMode" }
 }
+
+/** Dictation still targets the current cursor, but stale editing commands must not run. */
+internal fun safeVoiceActions(actions: List<VoiceAction>, commandsSafe: Boolean): List<VoiceAction> =
+    if (commandsSafe) actions else actions.filter { it is VoiceAction.Text || it is VoiceAction.Literal }
