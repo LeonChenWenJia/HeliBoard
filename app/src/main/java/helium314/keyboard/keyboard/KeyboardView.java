@@ -601,6 +601,20 @@ public class KeyboardView extends View {
             canvas.drawText(Character.toLowerCase(key.getCode()) == 'q' ? "~" : Character.toLowerCase(key.getCode()) == 'w' ? "=" : "^", charW * 1.25f, charH * 1.5f, paint);
         }
 
+        // flick hints on r / t and number row 4 / 5: up = "[" / "]", top-left to stay clear of the popup hint
+        final int bracketCode = Character.toLowerCase(key.getCode());
+        if ((bracketCode == 'r' || bracketCode == 't' || bracketCode == '4' || bracketCode == '5') && mShowsHints && keyboard != null
+                && keyboard.mId.getElement().isAlphabet() && Settings.getValues().mFlickTyping) {
+            paint.setTextSize(key.selectHintTextSize(params) * mHintFontSizeMultiplier);
+            paint.setColor(key.selectHintTextColor(params));
+            paint.setTypeface(Typeface.DEFAULT_BOLD);
+            paint.setTextAlign(Align.CENTER);
+            blendAlpha(paint, params.mAnimAlpha);
+            final float charH = TypefaceUtils.getReferenceCharHeight(paint);
+            final float charW = TypefaceUtils.getReferenceCharWidth(paint);
+            canvas.drawText(bracketCode == 'r' || bracketCode == '4' ? "[" : "]", charW * 1.25f, charH * 1.5f, paint);
+        }
+
         // Draw key icon.
         if (label == null && icon != null) {
             int iconWidth = key.getCode() == Constants.CODE_SPACE && icon instanceof NinePatchDrawable
