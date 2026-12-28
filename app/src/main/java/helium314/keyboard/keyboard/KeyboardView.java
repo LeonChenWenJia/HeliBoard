@@ -601,9 +601,9 @@ public class KeyboardView extends View {
             canvas.drawText(Character.toLowerCase(key.getCode()) == 'q' ? "~" : Character.toLowerCase(key.getCode()) == 'w' ? "=" : "^", charW * 1.25f, charH * 1.5f, paint);
         }
 
-        // flick hints on r / t and number row 4 / 5: up = "[" / "]", top-left to stay clear of the popup hint
+        // flick hints on r / t: up = "[" / "]", drawn top-left because the digit hint sits top-right
         final int bracketCode = Character.toLowerCase(key.getCode());
-        if ((bracketCode == 'r' || bracketCode == 't' || bracketCode == '4' || bracketCode == '5') && mShowsHints && keyboard != null
+        if ((bracketCode == 'r' || bracketCode == 't') && mShowsHints && keyboard != null
                 && keyboard.mId.getElement().isAlphabet() && Settings.getValues().mFlickTyping) {
             paint.setTextSize(key.selectHintTextSize(params) * mHintFontSizeMultiplier);
             paint.setColor(key.selectHintTextColor(params));
@@ -612,7 +612,7 @@ public class KeyboardView extends View {
             blendAlpha(paint, params.mAnimAlpha);
             final float charH = TypefaceUtils.getReferenceCharHeight(paint);
             final float charW = TypefaceUtils.getReferenceCharWidth(paint);
-            canvas.drawText(bracketCode == 'r' || bracketCode == '4' ? "[" : "]", charW * 1.25f, charH * 1.5f, paint);
+            canvas.drawText(bracketCode == 'r' ? "[" : "]", charW * 1.25f, charH * 1.5f, paint);
         }
 
         // Draw key icon.

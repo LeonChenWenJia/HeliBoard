@@ -1290,7 +1290,7 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         return popupKeys != null && index < popupKeys.length ? index : FLICK_BASE_KEY;
     }
 
-    /** Comma flicked down types '/' and up types '%', period flicked down types '>' and up types '<', q flicked up types '~', w flicked up types '=', e flicked up types '^', r and number row 4 flicked up types '[', t and number row 5 flicked up types ']' (alphabet keyboards only). */
+    /** Comma flicked down types '/' and up types '%', period flicked down types '>' and up types '<', q flicked up types '~', w flicked up types '=', e flicked up types '^', r flicked up types '[', t flicked up types ']' (alphabet keyboards only). */
     private int getFlickChar(final Key flickKey, final int index) {
         if (mKeyboard == null || !mKeyboard.mId.getElement().isAlphabet()) return 0;
         final int code = flickKey.getCode();
@@ -1300,9 +1300,8 @@ public final class PointerTracker implements PointerTrackerQueue.Element,
         if (code == 'q' || code == 'Q') return index == 3 ? '~' : 0;
         if (code == 'w' || code == 'W') return index == 3 ? '=' : 0;
         if (code == 'e' || code == 'E') return index == 3 ? '^' : 0;
-        // r / t carry the digit hints 4 / 5; '4' / '5' are the number row keys
-        if (code == 'r' || code == 'R' || code == '4') return index == 3 ? '[' : 0;
-        if (code == 't' || code == 'T' || code == '5') return index == 3 ? ']' : 0;
+        if (code == 'r' || code == 'R') return index == 3 ? '[' : 0;
+        if (code == 't' || code == 'T') return index == 3 ? ']' : 0;
         return 0;
     }
 
