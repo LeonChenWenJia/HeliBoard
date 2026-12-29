@@ -45,7 +45,7 @@ private const val PLECO_PACKAGE = "com.pleco.chinesesystem"
 val textGrabShortcut = ToolbarShortcut("builtin_textgrab", "TextGrab",
     "intent:#Intent;action=android.intent.action.ASSIST;component=$TEXTGRAB_PACKAGE/.CaptureActivity;end",
     flickDown = "intent:plecodoscreenreaderactivity://x#Intent;action=android.intent.action.VIEW;component=$PLECO_PACKAGE/.DoScreenReaderActivity;end")
-val builtinShortcuts = listOf(launchpadShortcut, bitwardenShortcut, tasklinerShortcut, textGrabShortcut)
+val builtinShortcuts = listOf(bitwardenShortcut, tasklinerShortcut)
 
 private fun builtinPackage(shortcut: ToolbarShortcut) = when (shortcut.id) {
     launchpadShortcut.id -> LAUNCHPAD_PACKAGE
