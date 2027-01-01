@@ -26,10 +26,7 @@ import java.io.File
  */
 data class ToolbarShortcut(val id: String, val label: String, val intentUri: String, val flickUp: String? = null, val flickDown: String? = null)
 
-private const val LAUNCHPAD_PACKAGE = "com.devrinth.launchpad"
 private const val BITWARDEN_PACKAGE = "com.x8bit.bitwarden"
-/** Built-in shortcuts that always show in the toolbar and start an installed app. */
-val launchpadShortcut = ToolbarShortcut("builtin_launchpad", "Launchpad Search", "")
 private const val AUTHY_PACKAGE = "com.authy.authy"
 private const val TASKLINER_PACKAGE = "com.taskliner.app"
 /** Action prefix: launch the app of the given package in the ColorOS floating window. */
@@ -39,19 +36,12 @@ val bitwardenShortcut = ToolbarShortcut("builtin_bitwarden", "Bitwarden", FLOAT_
 /** Taskliner opens floating; flick down opens its quick capture sheet through the logseq://mobile/go/date-capture deep link. */
 val tasklinerShortcut = ToolbarShortcut("builtin_taskliner", "Taskliner", FLOAT_PREFIX + TASKLINER_PACKAGE,
     flickDown = "intent:logseq://mobile/go/date-capture#Intent;action=android.intent.action.VIEW;package=$TASKLINER_PACKAGE;end")
-private const val TEXTGRAB_PACKAGE = "com.arslan.textgrab"
-private const val PLECO_PACKAGE = "com.pleco.chinesesystem"
-/** TextGrab: tap runs its screen OCR (exported CaptureActivity, ASSIST action); flick down runs Pleco's Screen Reader (DoScreenReaderActivity; the DoScreenOCRActivity path only shows a demo text). */
-val textGrabShortcut = ToolbarShortcut("builtin_textgrab", "TextGrab",
-    "intent:#Intent;action=android.intent.action.ASSIST;component=$TEXTGRAB_PACKAGE/.CaptureActivity;end",
-    flickDown = "intent:plecodoscreenreaderactivity://x#Intent;action=android.intent.action.VIEW;component=$PLECO_PACKAGE/.DoScreenReaderActivity;end")
+/** Built-in shortcuts that always show in the toolbar and start an installed app. */
 val builtinShortcuts = listOf(bitwardenShortcut, tasklinerShortcut)
 
 private fun builtinPackage(shortcut: ToolbarShortcut) = when (shortcut.id) {
-    launchpadShortcut.id -> LAUNCHPAD_PACKAGE
     bitwardenShortcut.id -> BITWARDEN_PACKAGE
     tasklinerShortcut.id -> TASKLINER_PACKAGE
-    textGrabShortcut.id -> TEXTGRAB_PACKAGE
     else -> null
 }
 
@@ -202,7 +192,6 @@ fun launchToolbarShortcut(context: Context, shortcut: ToolbarShortcut, action: S
             toastFailed(context, shortcut)
             return
         }
-        if (pkg == LAUNCHPAD_PACKAGE) helium314.keyboard.latin.LatinIME.keepWindowShownForLaunch()
         context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     } catch (e: Exception) {
         Log.w("ToolbarShortcuts", "could not start shortcut ${shortcut.label}", e)
