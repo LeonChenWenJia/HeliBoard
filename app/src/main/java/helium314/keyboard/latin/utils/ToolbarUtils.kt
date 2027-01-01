@@ -160,7 +160,7 @@ val defaultToolbarPref by lazy {
 }
 
 val defaultPinnedToolbarPref = entries.filterNot { it == CLOSE_HISTORY }.joinToString(Separators.ENTRY) {
-    it.name + Separators.KV + (it == VOICE_NEW)
+    it.name + Separators.KV + (it == VOICE_NEW || it == VOICE)
 }
 
 val defaultClipboardToolbarPref by lazy {
@@ -175,6 +175,17 @@ fun upgradeToolbarPrefs(prefs: SharedPreferences) {
     upgradeToolbarPref(prefs, Settings.PREF_TOOLBAR_KEYS, defaultToolbarPref)
     upgradeToolbarPref(prefs, Settings.PREF_PINNED_TOOLBAR_KEYS, defaultPinnedToolbarPref)
     upgradeToolbarPref(prefs, Settings.PREF_CLIPBOARD_TOOLBAR_KEYS, defaultClipboardToolbarPref)
+    pinOldVoiceKeyOnce(prefs)
+}
+
+/** the old voice key is pinned by default now: pin it once for existing installs (unpinning later sticks) */
+private fun pinOldVoiceKeyOnce(prefs: SharedPreferences) {
+    val flag = "old_voice_key_pinned"
+    if (prefs.getBoolean(flag, false)) return
+    prefs.edit { putBoolean(flag, true) }
+    val old = prefs.getString(Settings.PREF_PINNED_TOOLBAR_KEYS, null) ?: return
+    val new = old.replace(VOICE.name + Separators.KV + false, VOICE.name + Separators.KV + true)
+    if (new != old) prefs.edit { putString(Settings.PREF_PINNED_TOOLBAR_KEYS, new) }
 }
 
 private fun upgradeToolbarPref(prefs: SharedPreferences, pref: String, default: String) {
@@ -381,7 +392,7 @@ val defaultFlickCodes: Map<ToolbarKey, Pair<Int?, Int?>> = mapOf(
     COPY to (KeyCode.CLIPBOARD_CUT to KeyCode.CLIPBOARD_PASTE),
     CLIPBOARD to (KeyCode.REDO to KeyCode.UNDO),
     VOICE to (null to KeyCode.OPEN_FLOATING_KEEP),
-    VOICE_NEW to (KeyCode.VOICE_INPUT to KeyCode.VOICE_INPUT_NEW_SHORT), // flick up: the old system voice input, flick down: short voice typing
+    VOICE_NEW to (null to KeyCode.VOICE_INPUT_NEW_SHORT), // flick down: short voice typing (the old system voice input is the separate VOICE key)
 )
 
 /** flick up / flick down codes per toolbar key, stored as "KEY,up,down;KEY,up,down" */
